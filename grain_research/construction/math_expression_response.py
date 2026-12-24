@@ -34,9 +34,14 @@ def compile_histories(histories, seeds, cos, sin, valid, weights, config, device
     ):
         raise ValueError("Complete finite histories, fixed seeds and support required")
     batch, _, context, _, _ = k.shape
-    focuses, length, hidden = seeds.shape
-    h = torch.as_tensor(seeds, device=device)[None].expand(batch, -1, -1, -1)
-    h = h.reshape(batch * focuses, length, hidden).clone()
+    _, length, _ = seeds.shape
+    # Keep history as the batch axis. Folding focus into this axis lets SIMD
+    # tail lanes change the rounding of identical prompts. Evaluate each
+    # focus independently while sharing the same immutable history tensors.
+    states = [
+        seed.expand(batch, -1, -1).contiguous()
+        for seed in torch.as_tensor(seeds, device=device)
+    ]
     cc, ss = (torch.as_tensor(x, device=device) for x in (cos, sin))
     support = np.concatenate(
         (
@@ -45,36 +50,35 @@ def compile_histories(histories, seeds, cos, sin, valid, weights, config, device
         ),
         axis=-1,
     )
-    support = np.repeat(support, focuses, axis=0)
+    support = torch.as_tensor(support, device=device)
     for layer in range(blocks):
         history_k, history_v = (
-            torch.as_tensor(np.repeat(x[:, layer], focuses, axis=0), device=device)
-            for x in (k, v)
+            torch.as_tensor(x[:, layer], device=device) for x in (k, v)
         )
-        h = C.current_block(
-            h,
-            history_k,
-            history_v,
-            torch.as_tensor(support, device=device),
-            cc,
-            ss,
-            weights[layer],
-            config,
-        )
-    x = C.rms_norm(h, weights[-1]["input_layernorm.weight"], config["rms_norm_eps"])
+        states = [
+            C.current_block(
+                h, history_k, history_v, support, cc, ss, weights[layer], config
+            )
+            for h in states
+        ]
+    states = [
+        C.rms_norm(h, weights[-1]["input_layernorm.weight"], config["rms_norm_eps"])
+        for h in states
+    ]
     dim = config["hidden_size"] // config["num_attention_heads"]
     outputs = []
     for name in ("k", "v"):
-        a = f.linear(
-            x,
-            weights[-1][f"self_attn.{name}_proj.weight"],
-            weights[-1][f"self_attn.{name}_proj.bias"],
-        ).reshape(batch * focuses, length, config["num_key_value_heads"], dim)
-        if name == "k":
-            a = C.rotary(a, cc[context:], ss[context:])
-        outputs.append(
-            a.detach().cpu().numpy().reshape(batch, focuses, length, -1, dim)
-        )
+        projected = []
+        for x in states:
+            a = f.linear(
+                x,
+                weights[-1][f"self_attn.{name}_proj.weight"],
+                weights[-1][f"self_attn.{name}_proj.bias"],
+            ).reshape(batch, length, config["num_key_value_heads"], dim)
+            if name == "k":
+                a = C.rotary(a, cc[context:], ss[context:])
+            projected.append(a)
+        outputs.append(torch.stack(projected, dim=1).detach().cpu().numpy())
     return tuple(outputs)
 
 

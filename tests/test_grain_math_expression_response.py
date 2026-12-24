@@ -133,6 +133,29 @@ def test_identical_seed_focus_is_not_implicitly_rotated():
     np.testing.assert_array_equal(v[:, 0], v[:, 1])
 
 
+def test_focus_order_and_count_preserve_individual_projections():
+    library, weights, config, _, histories, seeds, valid = history_case()
+    histories = {k: np.concatenate((v, v * 0.75)) for k, v in histories.items()}
+
+    def run(focus):
+        return M.compile_histories(
+            histories,
+            focus,
+            library["cos"],
+            library["sin"],
+            np.repeat(valid, 2, axis=0),
+            weights,
+            config,
+            "cpu",
+        )
+
+    single = [run(seed[None]) for seed in seeds]
+    order = [1, 0, 1]
+    for channel, combined in enumerate(run(seeds[order])):
+        expected = np.concatenate([single[i][channel] for i in order], axis=1)
+        np.testing.assert_array_equal(combined, expected)
+
+
 def test_incomplete_or_nonfinite_fields_rejected():
     """Reject absent or invalid response support instead of hiding it as zero."""
     with pytest.raises(ValueError):
