@@ -40,7 +40,7 @@ jobs:
       - name: Check the integrated GRAIN toolchain
         run: >-
           python -m pytest -q -p no:cacheprovider
-          tests/test_evidence_panel.py tests/test_evidence_stream.py
+          tests/test_measurement_power.py tests/test_evidence_panel.py tests/test_evidence_stream.py
           tests/test_open_stream_contracts.py tests/test_open_stream_upgrades_g1_g6.py
           tests/test_response_profile.py tests/test_reader_denominator.py
           tests/test_psychometric_open_stream.py tests/test_pipeline_performance_contracts.py
