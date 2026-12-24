@@ -39,6 +39,38 @@ def same(fn, atol=1e-10):
     compare(wanted, got, atol)
 
 
+@pytest.mark.parametrize("span", [9, 1000000])
+def test_group_codes_and_first_rows(rust, span):
+    from grain_core.measurement.panel import codes
+
+    rng = np.random.default_rng(971)
+    cols = (rng.integers(0, span, 500)[::-2], rng.choice([0, 2, 3], 250))
+    _, first, expected = np.unique(
+        np.column_stack(cols), axis=0, return_inverse=True, return_index=True
+    )
+    for mode in ("python", "rust"):
+        with native.use_engine(mode):
+            got, rows = codes(*cols, return_first=True)
+            np.testing.assert_array_equal(rows, first)
+            np.testing.assert_array_equal(got, expected.ravel())
+            np.testing.assert_array_equal(codes(*cols), got)
+
+
+def test_native_group_bounds_and_order(rust):
+    for key, span in [(-1, 3), (3, 3), (1, 10**9)]:
+        with pytest.raises(ValueError):
+            rust.dense_groups(np.array([key], np.int64), span, True)
+    for high in (2, np.iinfo(np.int64).max):
+        p = np.array([high, 0, high, high, 0, high], np.int64)
+        t = np.array([1, 0, 1, 1, 1, 0], np.int64)
+        e = np.array([0, 1, 0, 0, 0, 0], np.int64)
+        x = np.array([1e20, 6.0, -1e20, 3.0, 4.0, 5.0])[:, None]
+        means, first, n = rust.cells(x, p, t, e, np.zeros((2, 1)))
+        np.testing.assert_array_equal(first, [1, 4, 5, 0])
+        np.testing.assert_array_equal(n, [1, 1, 1, 3])
+        np.testing.assert_array_equal(means[:, 0], [6, 4, 5, 1])
+
+
 def test_dispatch(monkeypatch):
     monkeypatch.setattr(native, "_load", lambda: None)
     with native.use_engine("auto"):
@@ -110,6 +142,20 @@ def test_unicode_and_duplicate_lineage(rust):
         Panel([[1], [2]], [0, 0], [0, 0], [0, 0], ["a", "a"], "test")
     with pytest.raises(ValueError, match="missing"):
         Panel([[1]], [0], [0], [0], ["   "], "test")
+
+
+def test_canonical_guard_cache_is_local_to_immutable_ids(rust):
+    data = simulated(people=36, noise=(0.1, 0.5, 1.5))
+    ref = fit_reference(data, shared_calendar=True)
+    baseline = ref.dumps()
+    assert fit_reference(data, shared_calendar=True).dumps() == baseline
+    assert type(ref).loads(baseline).dumps() == baseline
+    assert pickle.loads(pickle.dumps(ref)).dumps() == baseline
+    ref.keys["item"] = frozenset()
+    assert ref.dumps() != baseline
+    with pytest.raises(ValueError, match="reference changed"):
+        type(ref).loads(ref.dumps())
+    assert fit_reference(data, shared_calendar=True).dumps() == baseline
 
 
 def test_control_bytes_and_punctuation(rust):

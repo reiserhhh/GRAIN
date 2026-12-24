@@ -8,6 +8,14 @@ import numpy as np
 from ..native import engine
 
 
+class _GuardIds(frozenset):
+    """Sort the immutable overlap guard once, only when it is serialized."""
+
+    @cached_property
+    def ordered(self):
+        return tuple(sorted(self))
+
+
 def _ucs4(x):
     return np.ascontiguousarray(x).view(np.uint32).reshape(len(x), -1)
 
@@ -109,7 +117,12 @@ class Panel:
         unique = {"item": self.item, "person": self._native_index["person"][0]}
         if self.thread is not None:
             unique["thread"] = self._native_index["thread"][0]
-        return {k: frozenset(ext.digest_ids(_ucs4(v))) for k, v in unique.items()}
+        return {k: _GuardIds(ext.digest_ids(_ucs4(v))) for k, v in unique.items()}
+
+    def _levels(self, column):
+        if engine() is not None:
+            return self._native_index[column][0]
+        return np.unique(getattr(self, column))
 
     def __reduce__(self):
         # Revalidate lineage in the receiving process; don't pickle native caches.
@@ -206,14 +219,27 @@ def disjoint(*panels):
     return True
 
 
-def codes(*columns):
+def codes(*columns, return_first=False):
     # Ordered integer cell IDs without the structured-array sort on every row.
+    flat = None
     if all(a.dtype.kind in "iu" for a in columns):
         dims = tuple(int(a.max()) + 1 for a in columns)
-        if np.prod(dims, dtype=object) <= np.iinfo(np.intp).max:
+        span = np.prod(dims, dtype=object)
+        if span <= np.iinfo(np.intp).max:
             flat = np.ravel_multi_index(columns, dims)
-            return np.unique(flat, return_inverse=True)[1].ravel()
-    return np.unique(np.column_stack(columns), axis=0, return_inverse=True)[1].ravel()
+            if flat.ndim == 1 and flat.dtype == np.int64 and span <= 4 * flat.size:
+                group = getattr(engine(), "dense_groups", None)
+                if group is not None:
+                    ids, first = group(flat, span, return_first)
+                    return (ids, first) if return_first else ids
+    result = np.unique(
+        np.column_stack(columns) if flat is None else flat,
+        axis=0 if flat is None else None,
+        return_inverse=True,
+        return_index=return_first,
+    )
+    ids = result[-1].ravel()
+    return (ids, result[1]) if return_first else ids
 
 
 def averages(x, keys):

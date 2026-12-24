@@ -152,12 +152,12 @@ def estimate_many(ref, panel):
     ref.check(panel, single=False)
     x, p, t, e = blocks(panel)
     ext = engine()
-    scenes = panel._native_index["scene"][0] if ext else np.unique(panel.scene)
+    scenes = panel._levels("scene")
     e = np.array([ref.scenes.index(s) for s in scenes])[e]
     if ext is None or ref.clock:
         x = x - ref.center[e]
     if ref.clock:
-        dates = np.unique(panel.occasion)
+        dates = panel._levels("occasion")
         try:
             x -= np.array([ref.clock[dates[d]][ref.scenes[s]] for d, s in zip(t, e)])
         except KeyError as exc:
@@ -168,11 +168,10 @@ def estimate_many(ref, panel):
             np.ascontiguousarray(x), p, t, e, np.ascontiguousarray(center)
         )
     else:
-        keys = codes(p, t, e)
+        keys, ix = codes(p, t, e, return_first=True)
         y, n = averages(x, keys)
-        ix = np.unique(keys, return_index=True)[1]
     owner, day, scene = p[ix], t[ix], e[ix]
-    people = panel._native_index["person"][0] if ext else np.unique(panel.person)
+    people = panel._levels("person")
     point = np.empty((len(people), x.shape[1]))
     variance = np.empty_like(point)
     edges = np.r_[0, np.cumsum(np.bincount(owner))]

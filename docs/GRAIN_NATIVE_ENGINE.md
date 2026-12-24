@@ -1,4 +1,4 @@
-# GRAIN Native Engine 0.1.0
+# GRAIN Native Engine 0.1.1
 
 The CPU extension runs behind the existing Python API. Use it to process more observations per second without changing the scoring model. The old reader term “native” still denotes an atlas channel; it is not the choice of execution engine.
 
@@ -57,7 +57,47 @@ with use_engine("rust"):
 
 The engine keeps independent coordinates, paths or groups parallel, rather than reordering every sum. Small work stays serial. In particular, the codebook kernel processes 16 centers at once without allocating the full distance matrix. Frozen atlas comparisons retain the short-axis pairwise reduction; the separate ML codebook uses the original ordered squared distances and first-minimum rule. Immutable ID columns allow reusing indexes and hashes. Repeated calls still validate overlap and compute numerical results afresh.
 
-## Benchmarks, 2026-12-24
+## Changes in 0.1.1
+
+Dense integer combinations use a bounded counting table instead of sorting
+twice for group codes and first rows. The batch estimator likewise uses a
+stable counting permutation for compact grids, preserving the within-cell
+summation order. Tables are limited to four slots per input row. Sparse,
+overflowing or non-integer grids retain the general grouping paths. A 0.1.0
+wheel is still usable through API 1; rebuild it to enable the new kernels.
+
+Reference fitting reuses the immutable panel's occasion and scene indexes.
+Overlap guards preserve their set semantics and cache sorted IDs only on
+serialization or fingerprinting. This costs one additional reference per
+cached ID, not another copy of each string. New or changed guard sets are
+serialized independently; no text or ID is kept in a global cache.
+
+Run `python -m examples.benchmark_native --groups --repeats 5` for the
+unordered calendar workload, or the default benchmark for new-panel and
+reused-panel estimates. Results measure runtime, not statistical accuracy.
+
+### 0.1.0 vs 0.1.1 on the same host
+
+Median milliseconds for 93,600 shuffled observations (1,300 people, eight
+occasions, three scenes, three replicates, eight numeric axes). Reference
+timings include calendar correction, overlap guards, fingerprint and JSON
+serialization on the **same previously indexed panel**, not ingestion.
+
+| Work | Apple M4 | AMD EPYC 7443 |
+| --- | ---: | ---: |
+| Group IDs | 6.990 → 0.726 (9.63x) | 4.798 → 1.290 (3.72x) |
+| Reference fit and serialization | 210.35 → 95.66 (2.20x) | 629.77 → 392.08 (1.61x) |
+
+[Paired timings](../reports/performance/GRAIN_NATIVE_GROUPS_20261224.json)
+use the same benchmark driver against checkout `2370309` and the updated
+checkout, each with its own wheel. Order: old, new, new, old. Each process
+alternated Python and Rust, one warm-up and five timed pairs per task.
+The table pools the ten Rust samples per release. Within each host the
+group IDs and serialized references were byte-identical across both versions
+and agreed exactly with the Python backend. Both machines were shared; the
+EPYC samples varied substantially with other workloads.
+
+## 0.1.0 benchmarks, 2026-12-24
 
 Wall time in **milliseconds, Python → Rust (speedup)**. One warm-up per backend, seven paired calls with alternating order, ratio of medians. BLAS and OpenMP limited to one thread. Both computers were shared with other workloads. Apple M4 used 4 Rayon workers; AMD EPYC 7443 used 6. Separate one-worker runs are in the JSON. Compiled binaries showed NEON `fmul.2d` on Apple and packed YMM arithmetic on AMD (AVX2 and FMA target features enabled). These are not isolated estimates of the gain from any one instruction.
 

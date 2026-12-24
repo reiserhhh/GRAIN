@@ -116,6 +116,41 @@ fn intern<'py>(
     Ok((first.into_pyarray(py), codes.into_pyarray(py)))
 }
 
+// A bounded counting table replaces two sorts on dense panel grids. Keep
+// NumPy's increasing key order AND the original first row of each group.
+#[pyfunction]
+fn dense_groups<'py>(
+    py: Python<'py>,
+    flat: Ids<'py>,
+    span: usize,
+    return_first: bool,
+) -> PyResult<(VecIds<'py>, Option<VecIds<'py>>)> {
+    let keys = flat.as_slice()?;
+    if span > keys.len().saturating_mul(4) {
+        return Err(invalid("sparse group grid"));
+    }
+    let mut slots = vec![-1_i64; span];
+    for (i, &key) in keys.iter().enumerate().rev() {
+        let slot = slots
+            .get_mut(key as usize)
+            .ok_or_else(|| invalid("invalid group key"))?;
+        *slot = i as i64;
+    }
+    let mut first = return_first.then(|| Vec::with_capacity(span.min(keys.len())));
+    let mut next = 0;
+    for slot in &mut slots {
+        if *slot >= 0 {
+            if let Some(rows) = &mut first {
+                rows.push(*slot);
+            }
+            *slot = next;
+            next += 1;
+        }
+    }
+    let ids: Vec<_> = keys.iter().map(|&k| slots[k as usize]).collect();
+    Ok((ids.into_pyarray(py), first.map(|v| v.into_pyarray(py))))
+}
+
 #[pyfunction]
 fn averages<'py>(
     py: Python<'py>,
@@ -155,6 +190,40 @@ fn averages<'py>(
     Ok((means.into_pyarray(py), counts.into_pyarray(py)))
 }
 
+// Return the stable counting permutation only for compact, zero-based grids.
+// Scene bounds and equal lengths are checked by cells before this call.
+fn dense_order(p: &[i64], t: &[i64], s: &[i64], scenes: usize) -> Option<Vec<usize>> {
+    let extent = |axis: &[i64]| {
+        if axis.iter().any(|&k| k < 0) {
+            return None;
+        }
+        usize::try_from(*axis.iter().max()?).ok()?.checked_add(1)
+    };
+    let days = extent(t)?;
+    let span = extent(p)?.checked_mul(days)?.checked_mul(scenes)?;
+    if span > p.len().saturating_mul(4) {
+        return None;
+    }
+    let key = |i: usize| (p[i] as usize * days + t[i] as usize) * scenes + s[i] as usize;
+    let mut cursor = vec![0usize; span];
+    for i in 0..p.len() {
+        cursor[key(i)] += 1;
+    }
+    let mut start = 0;
+    for c in &mut cursor {
+        let count = *c;
+        *c = start;
+        start += count;
+    }
+    let mut order = vec![0; p.len()];
+    for i in 0..p.len() {
+        let dst = &mut cursor[key(i)];
+        order[*dst] = i;
+        *dst += 1;
+    }
+    Some(order)
+}
+
 // Group a ragged panel by person, occasion, scene. Stable within-cell order
 // preserves the original accumulation order. Parallelism is across cells.
 type Cells<'py> = (Matrix<'py>, VecIds<'py>, VecIds<'py>);
@@ -180,14 +249,17 @@ fn cells<'py>(
     }
     let x = x.as_slice()?;
     let c = center.as_slice()?;
-    let mut order: Vec<_> = (0..n).collect();
-    let key = |&i: &usize| (p[i], t[i], s[i], i);
     let workers = pool().filter(|_| n >= 65536);
-    if let Some(pool) = workers {
-        pool.install(|| order.par_sort_unstable_by_key(key));
-    } else {
-        order.sort_unstable_by_key(key);
-    }
+    let order = dense_order(p, t, s, center.shape()[0]).unwrap_or_else(|| {
+        let mut order: Vec<_> = (0..n).collect();
+        let key = |&i: &usize| (p[i], t[i], s[i], i);
+        if let Some(pool) = workers {
+            pool.install(|| order.par_sort_unstable_by_key(key));
+        } else {
+            order.sort_unstable_by_key(key);
+        }
+        order
+    });
     let mut start = vec![0];
     for j in 1..n {
         let (a, b) = (order[j - 1], order[j]);
@@ -254,6 +326,7 @@ fn histogram<'py>(
 }
 
 pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    m.add_function(wrap_pyfunction!(dense_groups, m)?)?;
     m.add_function(wrap_pyfunction!(decimal_ids, m)?)?;
     m.add_function(wrap_pyfunction!(histogram, m)?)?;
     m.add_function(wrap_pyfunction!(digest_ids, m)?)?;

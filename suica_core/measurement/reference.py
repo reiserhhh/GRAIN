@@ -6,7 +6,7 @@ from dataclasses import dataclass, fields
 from hashlib import sha256
 import json
 import numpy as np
-from .panel import averages, codes
+from .panel import _GuardIds, averages, codes
 from ..native import engine
 
 
@@ -24,6 +24,10 @@ def _keys(panel):
     }
 
 
+def _ordered_keys(keys):
+    return {k: v.ordered if isinstance(v, _GuardIds) else sorted(v) for k, v in keys.items()}
+
+
 def blocks(panel):
     if engine() is not None:
         p, t, e = (panel._native_index[k][1] for k in ("person", "occasion", "scene"))
@@ -35,14 +39,13 @@ def blocks(panel):
     if panel.thread is None:
         return panel.x, p, t, e
     thread = codes(p, panel.thread)
-    if len(np.unique(panel.thread)) != int(thread.max()) + 1:
+    if len(panel._levels("thread")) != int(thread.max()) + 1:
         raise ValueError("a shared thread cannot count as independent people")
-    k = codes(p, t, e, thread)
+    k, first = codes(p, t, e, thread, return_first=True)
     if k.max() != thread.max():
         raise ValueError(
             "a thread crosses cells: provide one independent reading per thread"
         )
-    first = np.unique(k, return_index=True)[1]
     return averages(panel.x, k)[0], p[first], t[first], e[first]
 
 
@@ -84,7 +87,7 @@ class Reference:
     def dumps(self):
         """Local reference only: includes pseudonymous overlap guards."""
         args = {f.name: getattr(self, f.name) for f in fields(self)}
-        args["keys"] = {k: sorted(v) for k, v in self.keys.items()}
+        args["keys"] = _ordered_keys(self.keys)
         return json.dumps(
             args, default=lambda x: x.tolist(), allow_nan=False, sort_keys=True
         )
@@ -107,7 +110,7 @@ class Reference:
 
 def _fingerprint(args):
     content = {k: v for k, v in args.items() if k != "version"}
-    content["keys"] = {k: sorted(v) for k, v in args["keys"].items()}
+    content["keys"] = _ordered_keys(args["keys"])
     return "power-v1:" + _id(
         json.dumps(
             content, default=lambda x: x.tolist(), sort_keys=True, allow_nan=False
@@ -132,12 +135,11 @@ def fit_reference(panel, *, shared_calendar=False, min_people=8):
     The diagonal model operates in the supplied axes, not in arbitrary labels.
     """
     x, p, t, e = blocks(panel)
-    scenes = tuple(np.unique(panel.scene).tolist())
+    scenes = tuple(panel._levels("scene").tolist())
     people = int(p.max() + 1)
     if people < max(min_people, 3):
         raise ValueError("too few reference people")
-    pe = codes(p, e)
-    first = np.unique(pe, return_index=True)[1]
+    pe, first = codes(p, e, return_first=True)
     center, count = averages(averages(x, pe)[0], e[first])
     if min(count) < 3:
         raise ValueError("need at least three independent people per scene")
@@ -152,20 +154,17 @@ def fit_reference(panel, *, shared_calendar=False, min_people=8):
             raise ValueError("unconnected scene populations")
     x = x - center[e]
     clock = {}
+    cell, ix = codes(p, t, e, return_first=True)
     if shared_calendar:
-        days = np.unique(panel.occasion)
-        k = codes(t, e)
-        pte = codes(p, t, e)
-        idx = np.unique(pte, return_index=True)[1]
-        a, n = averages(averages(x, pte)[0], k[idx])
+        days = panel._levels("occasion")
+        k, first_day = codes(t, e, return_first=True)
+        a, n = averages(averages(x, cell)[0], k[ix])
         if n.min() < min_people:
             raise ValueError("insufficient reference people in a calendar cell")
-        for j in np.unique(k, return_index=True)[1]:
+        for j in first_day:
             clock.setdefault(str(days[t[j]]), {})[scenes[e[j]]] = a[k[j]].tolist()
         x = x - a[k]
-    cell = codes(p, t, e)
     y, n = averages(x, cell)
-    ix = np.unique(cell, return_index=True)[1]
     ss = averages((x - y[cell]) ** 2, e)[0] * np.bincount(e)[:, None]
     df = np.bincount(e) - np.bincount(e[ix])
     if (df <= 0).any():
@@ -176,7 +175,8 @@ def fit_reference(panel, *, shared_calendar=False, min_people=8):
     # A noisy scene should not dictate the day variance of a quiet scene.
     # Pool within-scene estimators by residual degrees of freedom and
     # inverse squared observed variance (variance of a sample variance).
-    raw_day = _within(y, codes(p[ix], e[ix]), sampling)
+    pair, first_pair = codes(p[ix], e[ix], return_first=True)
+    raw_day = _within(y, pair, sampling)
     if raw_day is not None and len(scenes) > 1:
         numer, denom = np.zeros_like(raw_day), np.zeros_like(raw_day)
         for j in range(len(scenes)):
@@ -190,16 +190,15 @@ def fit_reference(panel, *, shared_calendar=False, min_people=8):
                 numer += weight * day_j
                 denom += weight
         raw_day = numer / denom
-    raw_scene = _within(y, codes(p[ix], t[ix]), sampling)
+    pt = codes(p[ix], t[ix])
+    raw_scene = _within(y, pt, sampling)
     if raw_scene is not None:
         # Paired days allow averaging *before* squaring. This avoids trying to
         # subtract a large single-day sampling variance from each contrast.
-        pt = codes(p[ix], t[ix])
         if np.all(np.bincount(pt) == len(scenes)):
-            pair = codes(p[ix], e[ix])
             pm, pn = averages(y, pair)
             se = averages(sampling, pair)[0] / pn[:, None]
-            owners = p[ix][np.unique(pair, return_index=True)[1]]
+            owners = p[ix][first_pair]
             raw_scene = _within(pm, owners, se)
     day = np.maximum(raw_day, 0) if raw_day is not None else np.zeros(x.shape[1])
     context = (
@@ -241,15 +240,14 @@ def fit_reference(panel, *, shared_calendar=False, min_people=8):
 def cells(ref, panel):
     ref.check(panel)
     x, _, t, e = blocks(panel)
-    e = np.array([ref.scenes.index(s) for s in np.unique(panel.scene)])[e]
+    e = np.array([ref.scenes.index(s) for s in panel._levels("scene")])[e]
     y = x - ref.center[e]
-    days = np.unique(panel.occasion)
+    days = panel._levels("occasion")
     if ref.clock:
         try:
             y -= np.array([ref.clock[d][ref.scenes[j]] for d, j in zip(days[t], e)])
         except KeyError as exc:
             raise ValueError("calendar correction unavailable") from exc
-    k = codes(t, e)
-    ix = np.unique(k, return_index=True)[1]
+    k, ix = codes(t, e, return_first=True)
     means, n = averages(y, k)
     return means, days[t[ix]], e[ix], n

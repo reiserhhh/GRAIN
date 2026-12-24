@@ -103,6 +103,24 @@ def cohort(v, tr, te):
     }
 
 
+def grouped():
+    """Dense but unordered grids, measured separately from panel construction."""
+    from grain_core.measurement.panel import codes
+
+    rng = np.random.default_rng(491)
+    p, t, e, _ = np.indices((1300, 8, 3, 3)).reshape(4, -1)
+    ix = rng.permutation(len(p))
+    p, t, e = p[ix], t[ix], e[ix]
+    panel = Panel(rng.normal(size=(len(p), 8)), p, t, e, ix, "benchmark:8")
+    # Materialize immutable indexes before timing the repeated-reference path.
+    with native.use_engine("rust"):
+        fit_reference(panel, shared_calendar=True)
+    return {
+        "group_index": lambda: codes(p, t, e),
+        "fit_calendar": lambda: fit_reference(panel, shared_calendar=True).dumps(),
+    }
+
+
 def synthetic():
     rng = np.random.default_rng(431)
     v = rng.normal(size=(2372, 2, 16, 32)) + rng.normal(size=(2372, 1, 1, 32))
@@ -195,6 +213,7 @@ def workflow():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--groups", action="store_true", help="Measure unordered crossed panels")
     parser.add_argument("--repeats", type=int, default=5)
     parser.add_argument(
         "--cohort",
@@ -213,10 +232,14 @@ def main():
     args = parser.parse_args()
     if args.repeats < 1:
         parser.error("positive repeats required")
+    if sum(map(bool, (args.workflow, args.cohort, args.groups))) > 1:
+        parser.error("choose only one of --workflow, --groups, and --cohort")
     with threadpool_limits(limits=1):
         with native.use_engine("rust"):
             meta = native.runtime()
-        if args.workflow:
+        if args.groups:
+            cases = grouped()
+        elif args.workflow:
             cases = {"text_to_factors": workflow()}
         elif args.cohort:
             with np.load(args.cohort, allow_pickle=False) as f:
