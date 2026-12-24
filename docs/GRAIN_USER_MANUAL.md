@@ -4,6 +4,8 @@ English · [简体中文](GRAIN_USER_MANUAL_ZH.md) · [日本語](GRAIN_USER_MAN
 
 [Current toolchain, input contracts and offline checks](GRAIN_CURRENT_TOOLCHAIN.md)
 
+[Byte-addressed multi-reader evidence and independent-person liquid transfer](GRAIN_BYTE_EVIDENCE.md)
+
 To distinguish habitual behavior from response under the same opportunities, see the [behavior-profile CLI, worked example and dialogue replay](GRAIN_RESPONSE_PROFILE.md).
 
 For changing membership, irregular arrivals or overlapping readers, see [Open-stream operators: comparison and worked example](GRAIN_OPEN_STREAM_OPERATORS_G1_G6.md).
