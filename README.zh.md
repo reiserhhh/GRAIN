@@ -1,5 +1,7 @@
 # GRAIN：个体语言纹理分析法
 
+[测量工具：群体定位、本人变化、检测力与取材方案](docs/GRAIN_MEASUREMENT_POWER.md) · `grain_core.measurement`
+
 **Group-Referenced Analysis of Individual Natural-Language Expression**<br>
 **基于群体参照的个体自然语言表达分析法**
 

@@ -1,5 +1,7 @@
 # GRAIN toolchain: current `main`
 
+[Measurement: group reference, individual change, power and sampling](GRAIN_MEASUREMENT_POWER.md) · `grain_core.measurement`
+
 [English manual](GRAIN_USER_MANUAL.md) · [简体中文手册](GRAIN_USER_MANUAL_ZH.md) · [日本語の手引き](GRAIN_USER_MANUAL_JA.md)
 
 This integration combines the existing native, liquid and sparse-solver performance improvements with the open-stream operators, response calibration, and multi-source evidence panel. It is a software update to `main`, not a new research lockbox or replacement for an existing frozen instrument. Public modules import as `grain_core`; historical `suica_core` imports remain available. The older released tags keep their own contracts.

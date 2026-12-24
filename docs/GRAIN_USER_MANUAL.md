@@ -1,5 +1,7 @@
 # GRAIN user manual: from a corpus to an interpretable estimate
 
+[Measurement: group reference, individual change, power and sampling](GRAIN_MEASUREMENT_POWER.md) · `grain_core.measurement`
+
 English · [简体中文](GRAIN_USER_MANUAL_ZH.md) · [日本語](GRAIN_USER_MANUAL_JA.md)
 
 [Current toolchain, input contracts and offline checks](GRAIN_CURRENT_TOOLCHAIN.md)

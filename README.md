@@ -1,5 +1,7 @@
 # GRAIN: Individual Language Texture Analysis
 
+[Measurement: group reference, individual change, power and sampling](docs/GRAIN_MEASUREMENT_POWER.md) · `grain_core.measurement`
+
 **Group-Referenced Analysis of Individual Natural-Language Expression**
 
 **English** | [日本語](README.ja.md) | [简体中文](README.zh.md)

@@ -1,5 +1,7 @@
 # GRAIN：個人言語テクスチャ分析法
 
+[測定ツール：集団内の位置、個人内変化、検出力と観測計画](docs/GRAIN_MEASUREMENT_POWER.md) · `grain_core.measurement`
+
 **Group-Referenced Analysis of Individual Natural-Language Expression**<br>
 **参照集団に基づく個人自然言語表現分析法**
 
