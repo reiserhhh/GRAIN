@@ -6,6 +6,9 @@ This integration combines the existing native, liquid and sparse-solver performa
 
 ## Choose the tool by the quantity you want
 
+For preparing numeric evidence for machine learning without changing the frozen
+instrument, see [ML preparation: manifests, grouped splits, prototype codebooks and matched-history controls](GRAIN_ML_PREPARATION.md).
+
 | Task | First tool | What to check before interpreting |
 | --- | --- | --- |
 | Build coordinates and place a new writer | [Handbook study and frozen placement](GRAIN_USER_MANUAL.md#2-run-an-entire-small-study-offline), `liquid_instrument`, `liquid_reference_error` | Use separate discovery, calibration and target authors. Keep identical basis and axis order. |

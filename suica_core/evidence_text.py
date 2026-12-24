@@ -7,6 +7,8 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from itertools import islice
 
+import numpy as np
+
 from .evidence_panel import EvidenceEvent
 from .liquid_instrument import _AtlasLocator, digest
 
@@ -53,3 +55,43 @@ def iter_native_text_evidence(
                 )
 
     return schema, stream()
+
+
+def iter_encoded_text_evidence(
+    records, *, channel, basis, coordinates, encode, batch_size=128
+):
+    """Adapt a caller-owned frozen local encoder; encode(texts) returns one vector or None per row."""
+    if not all(isinstance(k, str) and k.strip() for k in (channel, basis)):
+        raise ValueError("declare a channel and an immutable encoder/basis identifier")
+    if isinstance(coordinates, str):
+        raise TypeError("coordinates must be an ordered sequence")
+    labels = list(coordinates)
+    if (
+        not labels
+        or not all(isinstance(k, str) and k.strip() for k in labels)
+        or len(set(labels)) != len(labels)
+    ):
+        raise ValueError("expected unique coordinate names")
+    if type(batch_size) is not int or batch_size < 1:
+        raise ValueError("batch_size must be a positive integer")
+
+    def stream():
+        pending = iter(records)
+        while batch := list(islice(pending, batch_size)):
+            for row, v in zip(batch, encode([r.text for r in batch]), strict=True):
+                if v is not None:
+                    v = np.asarray(v, dtype=np.float32)
+                    if v.shape != (len(labels),) or not np.isfinite(v).all():
+                        raise ValueError("encoder returned invalid vector")
+                    v = v.tolist()
+                yield EvidenceEvent(
+                    f"encoded:{len(channel)}:{channel}:{row.id}",
+                    row.window,
+                    row.actor,
+                    row.context,
+                    channel,
+                    v,
+                    observation_id=row.id,
+                )
+
+    return {channel: {"basis": basis, "coordinates": labels}}, stream()

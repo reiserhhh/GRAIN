@@ -41,8 +41,11 @@ def _objects(source: TextIO, max_line: int) -> Iterator[tuple[int, dict]]:
         yield line_no, item
 
 
-def read_panel(source: TextIO, *, max_line: int = MAX_LINE) -> EvidencePanel:
-    """Read from a text stream without retaining decoded corpus rows or raw text."""
+def iter_stream(source: TextIO, *, max_line: int = MAX_LINE):
+    """Read the header now; yield typed records once while the source is open.
+
+    Consumers other than EvidencePanel must validate their own record invariants.
+    """
     objects = _objects(source, max_line)
     n, head = next(objects, (1, {}))
     if (
@@ -73,7 +76,13 @@ def read_panel(source: TextIO, *, max_line: int = MAX_LINE) -> EvidencePanel:
             except TypeError as exc:
                 raise ValueError(f"line {line}: invalid {typ} fields: {exc}") from exc
 
-    return EvidencePanel.from_records(head["channels"], rows())
+    return head["channels"], rows()
+
+
+def read_panel(source: TextIO, *, max_line: int = MAX_LINE) -> EvidencePanel:
+    """Read from a text stream without retaining decoded corpus rows or raw text."""
+    channels, records = iter_stream(source, max_line=max_line)
+    return EvidencePanel.from_records(channels, records)
 
 
 def write_stream(
