@@ -1,5 +1,7 @@
 # GRAIN 综合使用手册：从一批原文到可解释的个体估计
 
+[可选 Rust 运算引擎：安装、切换与新旧版本实测](GRAIN_NATIVE_ENGINE.md) · `python -m grain_core.native`
+
 [测量工具：群体定位、本人变化、检测力与取材方案](GRAIN_MEASUREMENT_POWER.md) · `grain_core.measurement`
 
 [English](GRAIN_USER_MANUAL.md) · 简体中文 · [日本語](GRAIN_USER_MANUAL_JA.md)

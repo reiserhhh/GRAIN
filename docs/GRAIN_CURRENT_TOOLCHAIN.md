@@ -1,5 +1,7 @@
 # GRAIN toolchain: current `main`
 
+[Optional Rust CPU engine: install, replay and paired benchmarks](GRAIN_NATIVE_ENGINE.md) · `python -m grain_core.native`
+
 [Measurement: group reference, individual change, power and sampling](GRAIN_MEASUREMENT_POWER.md) · `grain_core.measurement`
 
 [English manual](GRAIN_USER_MANUAL.md) · [简体中文手册](GRAIN_USER_MANUAL_ZH.md) · [日本語の手引き](GRAIN_USER_MANUAL_JA.md)

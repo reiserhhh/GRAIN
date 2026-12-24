@@ -1,5 +1,7 @@
 # GRAIN: Individual Language Texture Analysis
 
+[Optional Rust CPU engine: install, replay and paired benchmarks](docs/GRAIN_NATIVE_ENGINE.md) · `python -m grain_core.native`
+
 [Measurement: group reference, individual change, power and sampling](docs/GRAIN_MEASUREMENT_POWER.md) · `grain_core.measurement`
 
 **Group-Referenced Analysis of Individual Natural-Language Expression**

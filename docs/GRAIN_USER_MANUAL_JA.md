@@ -1,5 +1,7 @@
 # GRAIN 総合利用手引き：発話の収集から個人差の推定まで
 
+[Rust 版 CPU エンジン：導入、切り替え、性能比較](GRAIN_NATIVE_ENGINE.md) · `python -m grain_core.native`
+
 [測定ツール：集団内の位置、個人内変化、検出力と観測計画](GRAIN_MEASUREMENT_POWER.md) · `grain_core.measurement`
 
 [English](GRAIN_USER_MANUAL.md) · [简体中文](GRAIN_USER_MANUAL_ZH.md) · 日本語

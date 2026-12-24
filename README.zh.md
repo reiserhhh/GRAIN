@@ -1,5 +1,7 @@
 # GRAIN：个体语言纹理分析法
 
+[可选 Rust 运算引擎：安装、切换与新旧版本实测](docs/GRAIN_NATIVE_ENGINE.md) · `python -m grain_core.native`
+
 [测量工具：群体定位、本人变化、检测力与取材方案](docs/GRAIN_MEASUREMENT_POWER.md) · `grain_core.measurement`
 
 **Group-Referenced Analysis of Individual Natural-Language Expression**<br>

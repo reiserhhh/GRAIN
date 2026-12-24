@@ -1,5 +1,7 @@
 # GRAIN：個人言語テクスチャ分析法
 
+[Rust 版 CPU エンジン：導入、切り替え、性能比較](docs/GRAIN_NATIVE_ENGINE.md) · `python -m grain_core.native`
+
 [測定ツール：集団内の位置、個人内変化、検出力と観測計画](docs/GRAIN_MEASUREMENT_POWER.md) · `grain_core.measurement`
 
 **Group-Referenced Analysis of Individual Natural-Language Expression**<br>

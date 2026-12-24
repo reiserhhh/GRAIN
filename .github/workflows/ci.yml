@@ -7,6 +7,29 @@ on:
   pull_request:
 
 jobs:
+  native-cpu:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: rustup default stable
+      - run: python -m venv --system-site-packages "$RUNNER_TEMP/grain-env"
+      - run: "$RUNNER_TEMP/grain-env/bin/python -m pip install -r requirements-lock-main.txt"
+      - run: PYTHON="$RUNNER_TEMP/grain-env/bin/python" bash scripts/build_grain_native.sh
+      - name: Compare Rust and Python on identical inputs
+        env:
+          GRAIN_ENGINE: rust
+          GRAIN_NUM_THREADS: 2
+          OPENBLAS_NUM_THREADS: 1
+        run: >-
+          "$RUNNER_TEMP/grain-env/bin/python" -m pytest -q -p no:cacheprovider
+          tests/test_native_engine.py tests/test_measurement_power.py
+          tests/test_pipeline_performance_contracts.py tests/test_ml_preparation.py
+          tests/test_byte_evidence.py tests/test_liquid_instrument.py tests/test_riccati_mobius.py
+
   # Per-push job: tests plus a content-only lockbox check (no tag identity).
   core:
     runs-on: ubuntu-latest

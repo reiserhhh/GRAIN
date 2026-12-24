@@ -1,5 +1,7 @@
 # Frozen liquid reader for native GRAIN nodes
 
+[Optional Rust CPU engine: install, replay and paired benchmarks](GRAIN_NATIVE_ENGINE.md) · `python -m grain_core.native`
+
 This optional research instrument keeps the original question, "where does this
 expression sit in a reference group's node map?", and asks a second one on the
 same words: "which earlier expressions are still changing the reader now?"

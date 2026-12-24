@@ -1,5 +1,7 @@
 # Measuring position and change from repeated text
 
+[Optional Rust CPU engine: install, replay and paired benchmarks](GRAIN_NATIVE_ENGINE.md) · `python -m grain_core.native`
+
 **GRAIN | opt-in measurement API | power-v1 | 2026-12-24**
 
 [Current toolchain](GRAIN_CURRENT_TOOLCHAIN.md) · [Worked example](../examples/measurement_study.py) · [Tests](../tests/test_measurement_power.py)
