@@ -1,0 +1,6 @@
+# Additional dependencies for tests, not for the frozen instrument.
+# Install torch==2.11.0+cpu from the PyTorch CPU index first (see ci.yml).
+transformers==5.5.0
+PyYAML==6.0.3
+pytest-xdist==3.8.0
+execnet==2.1.2

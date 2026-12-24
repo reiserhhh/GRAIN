@@ -3,11 +3,20 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("c2", ROOT / "scripts/run_grain_c2_mcd_venue_dependence.py")
 c2 = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(c2)
+
+
+def test_public_helpers_need_no_coordination_checkout(monkeypatch, tmp_path):
+    monkeypatch.setattr(c2, "PERSONA", tmp_path)
+    c2._baseline.cache_clear()
+    assert c2.build_arm_masks(toy())[0]["A"].all()
+    with pytest.raises(FileNotFoundError, match="GRAIN_PERSONA_ROOT"):
+        c2.original_args()
 
 
 def toy():

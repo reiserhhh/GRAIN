@@ -37,8 +37,6 @@ REPO = Path(__file__).resolve().parents[1]
 _spec = importlib.util.spec_from_file_location("c2", REPO / "scripts/run_grain_c2_mcd_venue_dependence.py")
 c2 = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(c2)
-orig = c2.orig
-bench_cols = __import__("scripts.run_context_fixed_deviation_benchmark", fromlist=["x"])
 
 VERSION = "c2_dedup_v1"
 PROTOCOL = REPO / "docs/GRAIN_C2_DEDUP_SENSITIVITY_PROTOCOL_V1.md"
@@ -46,7 +44,16 @@ PROTOCOL_SHA = "48c15bc8891abbe1b0921417be2da2e017de33c426c31877fcfbf6b98d67710f
 OUT = REPO / "results/grain_gptpro_foundation_v3/P05/c2_dedup_sensitivity_r1"
 R1 = REPO / "results/grain_gptpro_foundation_v3/P05/c2_venue_dependence_r1"
 KEY = ["user_id", "comment_id"]
-CONSUMED = ["user_id", "comment_id", "body_raw", "subreddit", *bench_cols.CONTEXT_NUMERIC_COLS, *bench_cols.RESPONSE_COLS]
+# Column order is part of the historical C2 content hash. Freeze the schema
+# here so selecting and hashing events do not import the coordination pipeline.
+CONTEXT_NUMERIC_COLS = ["score", "word_count", "token_count", "char_count"]
+RESPONSE_COLS = [
+    "pos_rate", "neg_rate", "anger_rate", "sadness_rate", "anxiety_rate", "calm_rate",
+    "valence", "abs_valence", "emotionality", "arousal_index", "exclamation_rate",
+    "question_rate", "allcaps_rate", "elongated_rate", "swear_rate", "intensifier_rate",
+    "negation_rate", "first_person_rate", "social_rate",
+]
+CONSUMED = ["user_id", "comment_id", "body_raw", "subreddit", *CONTEXT_NUMERIC_COLS, *RESPONSE_COLS]
 BUDGET_S = 3600
 ARMS = ("A", "B", "C")
 
@@ -62,6 +69,7 @@ def same(a, b) -> bool:
 
 
 def inventory() -> dict:
+    orig = c2._baseline()
     raw = pd.read_csv(c2.COMMENTS)
     raw["user_id"] = raw["user_id"].astype(str)
     cols = list(raw.columns)
@@ -144,6 +152,7 @@ def inventory() -> dict:
 
 class DedupContext(c2.Context):
     def __init__(self) -> None:  # noqa: D401 - same fields as c2.Context, deduplicated input
+        orig = c2._baseline()
         self.args = c2.original_args()
         self.artifacts = orig.load_baseline_artifacts(c2.BASELINE)
         comments = orig.load_comments(str(c2.COMMENTS), set(self.artifacts["unames"]), self.args.version)
@@ -161,6 +170,7 @@ class DedupContext(c2.Context):
 
 
 def get_mcd(ctx: DedupContext, arm: str, train, val, test, fold: int):
+    orig = c2._baseline()
     payload = {"version": VERSION, "arm": arm, "input_hash": ctx.input_hash[arm], "train": train, "val": val, "test": test,
                **c2.mcd_settings(ctx.args)}
     key = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
@@ -178,6 +188,7 @@ def get_mcd(ctx: DedupContext, arm: str, train, val, test, fold: int):
 
 def fit_select_predict(x_train, y_train, x_val, y_val, x_test, *, condition, trait, fold):
     """r1's selection loop with the identical Ridge call; records the actual solver dispatched."""
+    orig = c2._baseline()
     best_score, best_pred, best, solvers = -1e9, None, {}, set()
     for feat_n in orig.feature_selection_candidates(int(x_train.shape[1])):
         selector = SelectKBest(f_regression, k=feat_n)
@@ -203,6 +214,7 @@ def fit_select_predict(x_train, y_train, x_val, y_val, x_test, *, condition, tra
 
 
 def run_cell(ctx, condition, trait, fold, arm):
+    orig = c2._baseline()
     spec = orig.CONDITION_SPECS[condition]
     frame, _v, p_matrix = ctx.frame(condition, trait)
     y = frame["label"].to_numpy(float)
@@ -228,6 +240,7 @@ def run_cell(ctx, condition, trait, fold, arm):
 
 
 def fit_stage() -> dict:
+    orig = c2._baseline()
     inv = json.loads((OUT / "inventory.json").read_text())
     if inv["status"] != "PASS":
         raise RuntimeError("inventory did not pass; fit refused")

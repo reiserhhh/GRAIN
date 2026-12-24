@@ -34,15 +34,14 @@ def _load(name, rel):
 
 
 dd = _load("c2dedup", "scripts/run_grain_c2_dedup_sensitivity.py")
-c2, orig = dd.c2, dd.orig
-emo = __import__("scripts.run_situation_emotion_dynamics", fromlist=["x"])
+c2 = dd.c2
 
 VERSION = "c2_event_version_v1"
 PROTOCOL = REPO / "docs/GRAIN_C2_EVENT_VERSION_SENSITIVITY_PROTOCOL_V1.md"
 PROTOCOL_SHA = "677d32766380c092d0ffe4c4fcf0341c786e84cb34d0ca21faf7c694e0b9687b"
 OUT = REPO / "results/grain_gptpro_foundation_v3/P05/c2_event_version_sensitivity_r1"
 KEY = ["user_id", "comment_id"]
-BODY_FEATS = ["token_count", "char_count", *dd.bench_cols.RESPONSE_COLS]
+BODY_FEATS = ["token_count", "char_count", *dd.RESPONSE_COLS]
 CAP_S = 90 * 60
 ARMS = ("A", "B", "C")
 
@@ -52,6 +51,7 @@ def select_view(comments: pd.DataFrame, view: str) -> pd.DataFrame:
 
 
 def load_all() -> pd.DataFrame:
+    orig = c2._baseline()
     artifacts = orig.load_baseline_artifacts(c2.BASELINE)
     return orig.load_comments(str(c2.COMMENTS), set(artifacts["unames"]), c2.original_args().version)
 
@@ -69,6 +69,8 @@ def audit() -> dict:
         raise RuntimeError("protocol sha mismatch")
     OUT.mkdir(parents=True, exist_ok=True)
     allc = load_all()
+    from scripts import run_situation_emotion_dynamics as emo
+
     stored = allc[BODY_FEATS].to_numpy(float)
     recomputed = pd.DataFrame([emo.comment_emotion_features(t) for t in allc["body_raw"]])[BODY_FEATS].to_numpy(float)
     bad_row = np.abs(stored - recomputed).max(axis=1) > 1e-9
@@ -102,6 +104,7 @@ def audit() -> dict:
 
 class ViewContext(c2.Context):
     def __init__(self, view: str) -> None:
+        orig = c2._baseline()
         self.view = view
         self.args = c2.original_args()
         self.artifacts = orig.load_baseline_artifacts(c2.BASELINE)
@@ -119,6 +122,7 @@ class ViewContext(c2.Context):
 
 
 def get_mcd(ctx: ViewContext, arm, tr, va, te, fold):
+    orig = c2._baseline()
     payload = {"version": VERSION, "view": ctx.view, "arm": arm, "content_hash": ctx.input_hash[arm], "train": tr, "val": va, "test": te,
                **c2.mcd_settings(ctx.args)}
     key = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
@@ -134,6 +138,7 @@ def get_mcd(ctx: ViewContext, arm, tr, va, te, fold):
 
 
 def run_cell(ctx, condition, trait, fold, arm):
+    orig = c2._baseline()
     spec = orig.CONDITION_SPECS[condition]
     frame, _v, p_matrix = ctx.frame(condition, trait)
     y = frame["label"].to_numpy(float)
@@ -157,6 +162,7 @@ def run_cell(ctx, condition, trait, fold, arm):
 
 
 def fit(view: str) -> dict:
+    orig = c2._baseline()
     inv = json.loads((OUT / "version_inventory.json").read_text())
     if inv["status"] != "PASS":
         raise RuntimeError("alignment audit did not pass; fits refused")

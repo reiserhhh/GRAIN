@@ -29,7 +29,7 @@ from grain_research.gptpro_foundation_v3 import f00  # noqa: E402
 
 RES = REPO / "results/grain_gptpro_foundation_v3"
 OUT = RES / "F00/common_record_adapter_r2"
-PY = "/Volumes/mobile3/projects/project persona/.venv/bin/python"
+PY = sys.executable
 REQUIRED = ["protocol.json", "input_manifest.json", "summary.json", "metrics.csv", "decision.md", "run_log.jsonl", "tests.txt", "output_manifest.json"]
 STATES = {"PLANNED", "BUILT", "TESTED", "RUNNING", "PASS", "COUNTEREXAMPLE", "INCONCLUSIVE", "BLOCKED_INPUT"}
 PACKETS = {

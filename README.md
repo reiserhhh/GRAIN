@@ -2271,7 +2271,6 @@ python -m grain_core.event_response examples/event_response.json
 python -m grain_core.dual_view_increment examples/dual_view_increment.json
 python -m pytest -q tests/test_event_and_view_increment.py tests/test_event_view_documentation.py tests/test_liquid_*.py tests/test_riccati_mobius.py tests/test_trilingual_theory_manuscript.py tests/test_trilingual_liquid_riccati_supplement.py
 python -m pytest -q tests/test_suica.py          # 39 passed
-python -m pytest -q -p no:cacheprovider          # release audit: 970 passed (2026-08-03; 318 at the v0.2.1 tag)
 python scripts/verify_grain_v021_lockbox.py       # portable v0.2.1 seal
 python scripts/run_grain_synthetic_ground_truth_v2.py   # P0: estimator
 python scripts/run_grain_p0b_thin_cell_regime_v3.py     # P0-B: thin cells
@@ -2281,6 +2280,33 @@ These synthetic harnesses verify the entire estimator layer against planted
 ground truth without any real data. To reproduce the worked example, obtain
 the datasets per `docs/DATA_ACCESS.md` (this release ships no user text, no
 user IDs; SHA-256 manifests allow byte-identical preparation checks).
+
+### Full public test suite
+
+In a fresh CPython 3.12 or 3.14 environment, install the **test** dependencies
+separately from the ordinary tool. On Linux x86-64, matching CI:
+
+```bash
+python -m pip install -r requirements-lock-main.txt
+python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.11.0+cpu
+python -m pip install -r requirements-ci-research.txt
+python -m pip check
+HF_HUB_OFFLINE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 python -m pytest -q -rs -p no:cacheprovider -n 3 --dist=loadfile
+```
+
+On Apple Silicon use `python -m pip install torch==2.11.0` instead of the Linux
+wheel command. Omit `-n 3 --dist=loadfile` for serial execution. The Rust
+comparison job builds [the optional extension](docs/GRAIN_NATIVE_ENGINE.md)
+in its own environment. No weights or author data are downloaded by the tests.
+
+The repository does not distribute historical experiment runs or the
+coordination checkout. [Collection rules](tests/conftest.py) defer modules that
+load absent archives at import. In mixed modules only [named replay cases](tests/local_artifacts.json)
+require local inputs. With the run directory present, missing or corrupt files
+inside it still fail. Use `--require-local-artifacts` for archive audits;
+public CI is not a reproduction of those runs. Standalone C2 event selection
+and hashing need no other checkout; for the archived MCD fit set
+`GRAIN_PERSONA_ROOT` to the coordination checkout.
 
 ## Current development route and foundation contract
 

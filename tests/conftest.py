@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Keep public tests runnable without silently rewriting local research tests."""
 
+import json
 from pathlib import Path
 
 import pytest
@@ -18,6 +19,7 @@ LOCAL_ARTIFACTS = {
     "test_grain_r08_pandora_venue_oom.py": "F14/pandora_venue_oom_r1/results.json",
     "test_grain_r08_text_behaviour_quotient.py": "F15/text_behaviour_quotient_r1/results.json",
     "test_grain_r15_hedge_channel_utilization.py": "F17/hedge_channel_utilization_r1/results.json",
+    "test_grain_r25_wording_facet.py": "F12/designed_wording_facet_r1/results.json",
     "test_grain_r15_hedge_commitment_reader.py": "F17/hedge_commitment_reader_r1/readings.jsonl",
     "test_grain_r15_speaker_identifiability.py": "F17/speaker_identifiability_r1/results.json",
     "test_grain_r25_wording_facet.py": "F12/designed_wording_facet_r1/results.json",
@@ -29,11 +31,40 @@ LOCAL_ARTIFACTS = {
 DEFERRED = pytest.StashKey[dict[str, str]]()
 
 
+def _case_requirements():
+    # Mixed modules also contain portable algorithm and refusal tests.
+    # Register named cases only, never patterns or exception types.
+    manifest = Path(__file__).with_name("local_artifacts.json")
+    cases = {}
+    for root, names in json.loads(manifest.read_text(encoding="utf-8")).items():
+        for name in names:
+            cases.setdefault(name, []).append(root)
+    return cases
+
+
+def pytest_collection_modifyitems(config, items):
+    cases = _case_requirements()
+    for item in items:
+        if item.path.parent != ROOT / "tests":
+            continue
+        name = item.path.name + "::" + item.name.split("[", 1)[0]
+        for root in cases.get(name, ()):
+            # Coordination files are already declared by their test modules.
+            # Check only run directories otherwise: partial runs must fail.
+            path = getattr(item.module, root) if root in ("PLAN", "LEDGER") else ROOT / root
+            if path.exists():
+                continue
+            if config.getoption("--require-local-artifacts"):
+                raise pytest.UsageError(f"{name}: missing local artifact {path}")
+            item.add_marker(pytest.mark.skip(reason=f"missing local artifact: {root}"))
+            break
+
+
 def pytest_addoption(parser):
     parser.addoption(
         "--require-local-artifacts",
         action="store_true",
-        help="Require the registered non-distributed research artifacts instead of deferring modules",
+        help="Require all registered non-distributed research artifacts, including individual cases",
     )
 
 

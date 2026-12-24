@@ -114,6 +114,10 @@ def test_real_registry_contracts_declare_levels():
     assert all("evidence_levels_permitted" in ad for ad in reg["adapters"].values())
     assert reg["adapters"]["f16_sealed_cold_subset"]["evidence_levels_permitted"] == ["runtime_manifest"]
     assert "current_snapshot_limited" in reg["adapters"]["r24_r1_canonical_replay"]["evidence_levels_permitted"]
+
+
+def test_real_registry_evidence_levels_with_archive():
+    reg = rs.load_registry()
     assert rs.evidence_level(reg, "F13/personal_law_r1") == "current_snapshot_limited"   # via snapshot dependencies
     assert rs.evidence_level(reg, "F16/serialize_full_r1") == "runtime_manifest"
 

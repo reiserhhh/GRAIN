@@ -55,7 +55,9 @@ def fit_readout(features, targets, source):
 def predict_readout(features, bundle):
     """Score with explicit coefficients, independent of sklearn object loading."""
     x = (np.asarray(features, float) - bundle["center"]) / bundle["scale"]
-    raw = x @ np.asarray(bundle["coef"]).T + bundle["intercept"]
+    # Keep the same reduction for one row and for batches, independent of
+    # the BLAS implementation's GEMV/GEMM dispatch threshold.
+    raw = np.einsum("...j,kj->...k", x, np.asarray(bundle["coef"])) + bundle["intercept"]
     if not np.isfinite(raw).all():
         raise ValueError("nonfinite readout")
     return raw, np.clip(raw, 0, 1)

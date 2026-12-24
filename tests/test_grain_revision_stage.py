@@ -154,9 +154,12 @@ def _cli(*args):
     return done.returncode, done.stdout
 
 
-def test_cli_exit_status_and_output_on_real_registry():
+def test_cli_integrity_with_archive():
     rc, out = _cli("integrity", "--root", "F13/personal_law_r2")
     assert rc == 0 and json.loads(out)["integrity"] == "OK"
+
+
+def test_cli_exit_status_and_output_on_real_registry():
     rc, out = _cli("readiness", "--root", "F02/r1/F02-01")
     assert rc == 3 and json.loads(out)["state"] == "NOT_READY_REJECTED_LEGACY"
     rc, out = _cli("execute", "--adapter", "r10_one_episode_replay", "--output", "/tmp/should_not_exist_grain_stage")
@@ -190,12 +193,16 @@ def test_collision_provenance_values_and_live_recompute():
     assert live == stored["equations"]
 
 
-def test_registry_consistency():
+def test_registry_matches_coordination_plan():
     reg = rs.load_registry()
     plan = {t["id"]: t for t in json.loads(PLAN.read_text())["tasks"]}
     assert set(reg["cards"]) == set(plan)
     legacy = {t["output_root"].split("results/grain_gptpro_foundation_v3/")[1] for t in plan.values()}
     assert {k for k, e in reg["revisions"].items() if e["kind"] == "REJECTED_LEGACY"} == legacy
+
+
+def test_registry_consistency():
+    reg = rs.load_registry()
     assert not any(e["scientific_readiness_eligible"] for e in reg["revisions"].values() if e["kind"] != "CURRENT_REVISION")
     for k, e in reg["revisions"].items():
         for rel in e.get("relations", []):

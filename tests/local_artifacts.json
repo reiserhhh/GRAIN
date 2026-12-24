@@ -1,0 +1,190 @@
+{
+  "../project persona/reports/gptpro_seminar_20260915": [
+    "test_grain_gptpro_f00.py::test_declared_source_manifest_is_complete"
+  ],
+  "LEDGER": [
+    "test_grain_f17_claim_reconciliation.py::test_every_audit_clause_and_every_ledger_row_is_present",
+    "test_grain_f17_claim_reconciliation_r2.py::test_every_ledger_row_has_current_gap_clause_including_audited_rows",
+    "test_grain_f17_claim_reconciliation.py::test_ledger_statuses_unchanged_by_packet29",
+    "test_grain_f17_claim_reconciliation_r2.py::test_ledger_status_counts_preserved"
+  ],
+  "PLAN": [
+    "test_grain_revision_stage.py::test_registry_matches_coordination_plan"
+  ],
+  "results/grain_gptpro_foundation_v3/F00/baseline_inventory_r2": [
+    "test_grain_f00_revisions.py::test_baseline_actual_replay_and_corrected_legacy_claim"
+  ],
+  "results/grain_gptpro_foundation_v3/F00/integrity_snapshots_r1": [
+    "test_grain_f00_revisions.py::test_readiness_separates_provenance_integrity_and_science",
+    "test_grain_f00_revisions.py::test_snapshots_are_labelled_current_only_and_skip_manifested_or_private_roots",
+    "test_grain_r35_snapshot_contracts.py::test_real_registry_evidence_levels_with_archive"
+  ],
+  "results/grain_gptpro_foundation_v3/F00/r35_twelve_row_reconciliation_r1": [
+    "test_grain_r35_snapshot_contracts.py::test_twelve_row_reconciliation_matches_live_registry"
+  ],
+  "results/grain_gptpro_foundation_v3/F00/repair_routing_r2": [
+    "test_grain_f00_revisions.py::test_routing_covers_every_open_gap"
+  ],
+  "results/grain_gptpro_foundation_v3/F00/revision_stage_r1": [
+    "test_grain_revision_stage.py::test_stored_bounded_replays_passed_with_numeric_checks",
+    "test_grain_revision_stage.py::test_coverage_table_consistent"
+  ],
+  "results/grain_gptpro_foundation_v3/F00/revision_stage_r2": [
+    "test_grain_revision_preflight.py::test_supervisor_case_missing_unregistered_root_now_refused"
+  ],
+  "results/grain_gptpro_foundation_v3/F01/generation_query_r1": [
+    "test_grain_r04_generation_query.py::test_output_checks"
+  ],
+  "results/grain_gptpro_foundation_v3/F01/ratio_inference_r1": [
+    "test_grain_ratio_sets.py::test_output_checks"
+  ],
+  "results/grain_gptpro_foundation_v3/F02/collision_provenance_r1": [
+    "test_grain_revision_stage.py::test_collision_provenance_values_and_live_recompute"
+  ],
+  "results/grain_gptpro_foundation_v3/F03/paired_four_component_identification_r1": [
+    "test_grain_r05_four_component.py::test_output_negative_eigenvalues_reported_not_clipped",
+    "test_grain_r05_four_component.py::test_output_protocol_bindings_and_counts",
+    "test_grain_r05_four_component.py::test_output_witnesses_replay"
+  ],
+  "results/grain_gptpro_foundation_v3/F04/generalizability_coefficients_r1": [
+    "test_grain_r09_g_coefficients.py::test_composites_reproduce_universe_score",
+    "test_grain_r09_g_coefficients.py::test_universe_ordering_and_labels"
+  ],
+  "results/grain_gptpro_foundation_v3/F04/informative_contexts_r1": [
+    "test_grain_r12_informative_contexts.py::test_output_checks_and_contrasts"
+  ],
+  "results/grain_gptpro_foundation_v3/F04/reliability_information_r1": [
+    "test_grain_r12_reliability_information.py::test_output_bindings_gates_and_frozen_roots",
+    "test_grain_r12_reliability_information.py::test_output_deterministic_scoring_replay"
+  ],
+  "results/grain_gptpro_foundation_v3/F04/reliability_spine_r1": [
+    "test_grain_r09_g_coefficients.py::test_protocol_bindings_and_amendment_recorded",
+    "test_grain_r09_reliability_spine.py::test_independent_recomputation_of_one_application_estimate",
+    "test_grain_r09_reliability_spine.py::test_known_R_matches_monte_carlo_corr2",
+    "test_grain_r09_reliability_spine.py::test_run_counts_roles_and_fit_success",
+    "test_grain_r09_reliability_spine.py::test_threshold_bracket_kappa_recomputed"
+  ],
+  "results/grain_gptpro_foundation_v3/F05/common_shock_episodes_r1": [
+    "test_grain_r10_common_shock_episodes.py::test_analysis_hashes_match",
+    "test_grain_r10_common_shock_episodes.py::test_checks_gate_passed_exactly",
+    "test_grain_r10_common_shock_episodes.py::test_episode_completeness_and_disjoint_authors",
+    "test_grain_r10_common_shock_episodes.py::test_primary_contrast_recomputed_independently",
+    "test_grain_r10_common_shock_episodes.py::test_cold_replay_of_one_episode"
+  ],
+  "results/grain_gptpro_foundation_v3/F06/alirt_reference_r1": [
+    "test_grain_alirt_reference.py::test_output_checks"
+  ],
+  "results/grain_gptpro_foundation_v3/F06/fixed_history_inference_r1": [
+    "test_grain_r26_fixed_history.py::test_decomposition_identity_and_ci_verdict_labels",
+    "test_grain_r26_fixed_history.py::test_deterministic_pairing_and_cost_zero_rule",
+    "test_grain_r26_fixed_history.py::test_historical_response_replay_exact",
+    "test_grain_r26_fixed_history.py::test_histories_unchanged_under_inference_contrast"
+  ],
+  "results/grain_gptpro_foundation_v3/F06/reactive_head_to_head_r1": [
+    "test_grain_r26_fixed_history.py::test_protocol_bindings_and_frozen_packet19_code"
+  ],
+  "results/grain_gptpro_foundation_v3/F07/freedom_components_r1": [
+    "test_grain_r13_freedom_components.py::test_output_checks_and_paired_contrasts"
+  ],
+  "results/grain_gptpro_foundation_v3/F08/nli_reader_r1": [
+    "test_grain_evidence_unit.py::test_family_role_split_in_bank"
+  ],
+  "results/grain_gptpro_foundation_v3/F13/personal_law_r1": [
+    "test_grain_r24_personal_law.py::test_analysis_hashes_match",
+    "test_grain_r24_personal_law.py::test_replay_gate_and_scope_of_eb_rows",
+    "test_grain_r24_personal_law.py::test_source_isolation_and_role_disjointness"
+  ],
+  "results/grain_gptpro_foundation_v3/F13/personal_law_r2": [
+    "test_grain_r24_target_repair.py::test_complete_history_equality_and_analysis_hashes",
+    "test_grain_r24_target_repair.py::test_gate_cold_verification_and_r1_preserved",
+    "test_grain_revision_stage.py::test_cli_integrity_with_archive"
+  ],
+  "results/grain_gptpro_foundation_v3/F14/history_increment_r1": [
+    "test_grain_r08_history_increment.py::test_output_private_files_and_pairing",
+    "test_grain_r08_history_increment.py::test_output_protocol_gates_roles",
+    "test_grain_r08_history_increment.py::test_output_selection_rules_and_redundancy_flag"
+  ],
+  "results/grain_gptpro_foundation_v3/F14/pandora_venue_oom_r1": [
+    "test_grain_r08_history_increment.py::test_oom_filter_prediction_at_t_does_not_see_y_t"
+  ],
+  "results/grain_gptpro_foundation_v3/F14/raw_grain_history_r1": [
+    "test_grain_r08_raw_grain_history.py::test_output_gates_and_arms",
+    "test_grain_r08_raw_grain_history.py::test_output_private_files_and_pairing"
+  ],
+  "results/grain_gptpro_foundation_v3/F16/error_budget_reconciliation_r1": [
+    "test_grain_r34_error_budget.py::test_aliases_equal_and_superseded_reported",
+    "test_grain_r34_error_budget.py::test_cold_replays_reproduce_identity",
+    "test_grain_r34_error_budget.py::test_combined_source_reader_is_never_split",
+    "test_grain_r34_error_budget.py::test_every_readout_within_tolerance",
+    "test_grain_r34_error_budget.py::test_protocol_and_input_bindings_hold",
+    "test_grain_r34_error_budget.py::test_t2_and_t3_components_are_labelled_differently",
+    "test_grain_r34_error_budget.py::test_unsupported_routes_are_named_not_filled"
+  ],
+  "results/grain_gptpro_foundation_v3/F16/passports_r1": [
+    "test_grain_construct_passport.py::test_passport_complete_and_bound"
+  ],
+  "results/grain_gptpro_foundation_v3/F16/target_structure_inventory_r1": [
+    "test_grain_r34_target_inventory.py::test_dry_run_labelled_and_no_metrics",
+    "test_grain_r34_target_inventory.py::test_inventory_structure_and_open_status"
+  ],
+  "results/grain_gptpro_foundation_v3/F16/text_half_channel_sensitivity_r1": [
+    "test_grain_r34_text_half_channel.py::test_halves_are_disjoint_whole_cores_and_balanced",
+    "test_grain_r34_text_half_channel.py::test_one_component_label_and_wrapper_replay",
+    "test_grain_r34_text_half_channel.py::test_same_persons_all_arms_and_no_calibration_material",
+    "test_grain_r34_text_half_channel.py::test_smoothed_mean_rule",
+    "test_grain_r34_text_half_channel.py::test_tv_zero_implies_identical_scores"
+  ],
+  "results/grain_gptpro_foundation_v3/F17/claim_level_reconciliation_r1": [
+    "test_grain_f17_claim_reconciliation.py::test_ledger_statuses_unchanged_by_packet29",
+    "test_grain_f17_claim_reconciliation.py::test_cards_all_accounted_via_crosswalk",
+    "test_grain_f17_claim_reconciliation.py::test_every_audit_clause_and_every_ledger_row_is_present",
+    "test_grain_f17_claim_reconciliation.py::test_human_and_optional_labels_are_justified",
+    "test_grain_f17_claim_reconciliation.py::test_no_generic_see_audit_only_action",
+    "test_grain_f17_claim_reconciliation.py::test_pointers_live_and_registered",
+    "test_grain_f17_claim_reconciliation.py::test_status_vocabulary_and_root_rules"
+  ],
+  "results/grain_gptpro_foundation_v3/F17/claim_level_reconciliation_r2": [
+    "test_grain_f17_claim_reconciliation_r2.py::test_every_ledger_row_has_current_gap_clause_including_audited_rows",
+    "test_grain_f17_claim_reconciliation_r2.py::test_mixed_rows_split_into_executable_and_human_or_model_parts",
+    "test_grain_f17_claim_reconciliation_r2.py::test_no_r1_row_lost",
+    "test_grain_f17_claim_reconciliation_r2.py::test_sentinel_r12_and_r26_clauses_present"
+  ],
+  "results/grain_gptpro_foundation_v3/P05/native_action_r1": [
+    "test_grain_r35_record_reconciliation.py::test_real_registry_after_reconciliation"
+  ],
+  "results/grain_gptpro_foundation_v3/P05/source_affine_action_r1": [
+    "test_grain_r01_source_affine.py::test_output_bindings_replays_and_gates",
+    "test_grain_r01_source_affine.py::test_output_prediction_table_complete"
+  ],
+  "results/grain_gptpro_foundation_v3/P05/source_crossed_action_r1": [
+    "test_grain_r01_source_crossed.py::test_output_held_cell_excluded_in_both_roles",
+    "test_grain_r01_source_crossed.py::test_output_replays_ranks_and_units"
+  ],
+  "results/grain_gptpro_foundation_v3/R14/same_object_channels_r1": [
+    "test_grain_r23_fixed_core_dif.py::test_core_contrast_undefined_for_constant_reader",
+    "test_grain_r23_fixed_core_dif.py::test_generator_formula_matches_parsed_text"
+  ],
+  "results/grain_measurement_discovery_v1/gp03/r1": [
+    "test_grain_gptpro_f00.py::test_b1_reference_values_are_not_silently_changed"
+  ],
+  "results/grain_vector_mechanisms/local_observers/989aa7980e4cf806f80c7fef2b1adb7bc71aa306": [
+    "test_grain_behavior_predictive.py::test_pinned_neutral_prefix_and_complete_end_token",
+    "test_grain_joint_persona_style_recovery.py::test_actual_cached_template_contract",
+    "test_grain_late_condition.py::test_native_template_places_all_targets_after_context"
+  ],
+  "results/grain_vector_mechanisms/persona_generation_trace_v1/expanded": [
+    "test_grain_joint_persona_style.py::test_actual_corner_support_and_additive_null",
+    "test_grain_joint_persona_style.py::test_complete_all_original_factors",
+    "test_grain_joint_persona_style.py::test_duplicate_actual_corner_rejected",
+    "test_grain_joint_persona_style.py::test_joint_not_replacement_prompt",
+    "test_grain_joint_persona_style.py::test_missing_actual_corner_rejected",
+    "test_grain_joint_persona_style.py::test_real_modulation_and_roles"
+  ],
+  "results/grain_vector_mechanisms/vm05_preflight_r1": [
+    "test_grain_r08_raw_grain_history.py::test_named_mean_std_equals_upstream_raw_author_features",
+    "test_grain_r08_raw_grain_history.py::test_prefix_features_ignore_future_and_static_is_permutation_invariant"
+  ],
+  "results/grain_gptpro_foundation_v3/F16/t1_text_full_r1": [
+    "test_grain_r34_text_half_channel.py::test_protocol_bindings_hold"
+  ]
+}

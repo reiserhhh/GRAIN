@@ -21,6 +21,7 @@ for _var in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "VECL
 
 import argparse
 import hashlib
+from functools import cache
 import json
 import re
 import resource
@@ -39,11 +40,29 @@ from sklearn.exceptions import ConvergenceWarning
 from sklearn.feature_selection import SelectKBest, f_regression
 from sklearn.linear_model import Ridge
 
-PERSONA = Path("/Volumes/mobile3/projects/project persona")
+PERSONA = Path(os.environ.get("GRAIN_PERSONA_ROOT", "/Volumes/mobile3/projects/project persona"))
 REPO = Path(__file__).resolve().parents[1]
-if str(PERSONA) not in sys.path:
-    sys.path.insert(0, str(PERSONA))
-import scripts.run_pandora_baseline_mcd_integration as orig  # noqa: E402
+
+
+@cache
+def _baseline():
+    """Only archived fits need a separate Project Persona checkout."""
+    script = PERSONA / "scripts/run_pandora_baseline_mcd_integration.py"
+    if not script.is_file():
+        raise FileNotFoundError(f"Set GRAIN_PERSONA_ROOT to the coordination checkout; missing {script}")
+    if str(PERSONA) not in sys.path:
+        sys.path.insert(0, str(PERSONA))
+    from scripts import run_pandora_baseline_mcd_integration
+
+    return run_pandora_baseline_mcd_integration
+
+
+def __getattr__(name):
+    # Historical replay scripts access c2.orig directly.
+    if name == "orig":
+        return _baseline()
+    raise AttributeError(name)
+
 
 VERSION = "c2_v1"
 PROTOCOL = REPO / "docs/GRAIN_C2_MCD_VENUE_DEPENDENCE_PROTOCOL_V1.md"
@@ -141,6 +160,7 @@ def mcd_cache_key(arm: str, input_hash: str, train: list[str], val: list[str], t
 
 
 def original_args() -> argparse.Namespace:
+    orig = _baseline()
     saved = sys.argv
     try:
         sys.argv = ["run_pandora_baseline_mcd_integration.py"]
@@ -162,6 +182,7 @@ def get_mcd(arm: str, arm_comments: pd.DataFrame, input_hash: str, train: list[s
         data = np.load(npz)
         info = json.loads(meta.read_text())
         return data["train"], data["val"], data["test"], info["diag"], key, 0.0
+    orig = _baseline()
     t0 = time.time()
     tr, va, te, diag = orig.fit_fold_mcd(arm_comments, train, val, test, args, seed=args.random_seed + int(fold) * 1000)
     dt = time.time() - t0
@@ -175,6 +196,7 @@ def get_mcd(arm: str, arm_comments: pd.DataFrame, input_hash: str, train: list[s
 def fit_select_predict_seeded(x_train, y_train, x_val, y_val, x_test, *, condition: str, trait: str, fold: int,
                               keep_grid_test: bool = False):
     """Original fit_select_predict with an explicit paired SAG random_state."""
+    orig = _baseline()
     best_score = -1e9
     best_pred = None
     best: dict[str, Any] = {}
@@ -218,6 +240,7 @@ def fit_select_predict_seeded(x_train, y_train, x_val, y_val, x_test, *, conditi
 
 class Context:
     def __init__(self) -> None:
+        orig = _baseline()
         self.args = original_args()
         self.artifacts = orig.load_baseline_artifacts(BASELINE)
         comments = orig.load_comments(str(COMMENTS), set(self.artifacts["unames"]), self.args.version)
@@ -233,6 +256,7 @@ class Context:
         self.frames: dict[tuple[str, str], Any] = {}
 
     def frame(self, condition: str, trait: str):
+        orig = _baseline()
         key = (condition, trait)
         if key not in self.frames:
             use_p = bool(orig.CONDITION_SPECS[condition]["use_p"])
@@ -241,6 +265,7 @@ class Context:
 
 
 def write_inputs_manifest(ctx: Context) -> None:
+    orig = _baseline()
     OUT.mkdir(parents=True, exist_ok=True)
     venues = sorted({str(s).strip().lower() for s in ctx.comments["subreddit"].fillna("__missing__") if is_trait_named(s)})
     (OUT / "trait_named_venues.txt").write_text("\n".join(venues) + "\n")
@@ -277,6 +302,7 @@ def cell_path(condition: str, trait: str, fold: int, arm: str) -> Path:
 
 
 def run_cell(ctx: Context, condition: str, trait: str, fold: int, arm: str, keep_grid_test: bool = False) -> dict[str, Any]:
+    orig = _baseline()
     spec = orig.CONDITION_SPECS[condition]
     frame, _valid, p_matrix = ctx.frame(condition, trait)
     y = frame["label"].to_numpy(float)
@@ -320,6 +346,7 @@ def run_cell(ctx: Context, condition: str, trait: str, fold: int, arm: str, keep
 
 
 def save_cell(result: dict[str, Any]) -> None:
+    orig = _baseline()
     path = cell_path(result["condition"], result["trait"], result["fold"], result["arm"])
     path.parent.mkdir(parents=True, exist_ok=True)
     payload = {k: v for k, v in result.items() if not k.startswith("_")}
@@ -329,6 +356,7 @@ def save_cell(result: dict[str, Any]) -> None:
 
 
 def replay(ctx: Context) -> dict[str, Any]:
+    orig = _baseline()
     budget = {"stage1_start_epoch": time.time(), "stage1_start": time.strftime("%Y-%m-%dT%H:%M:%S%z")}
     (OUT / "budget.json").write_text(json.dumps(budget, indent=1) + "\n")
     result = run_cell(ctx, "np_mcd", "agreeableness", 0, "A", keep_grid_test=True)
@@ -388,6 +416,7 @@ def replay(ctx: Context) -> dict[str, Any]:
 
 
 def cell_plan() -> list[tuple[str, str, int, str]]:
+    orig = _baseline()
     plan = []
     for condition in CONDITIONS:
         for fold in range(5):
