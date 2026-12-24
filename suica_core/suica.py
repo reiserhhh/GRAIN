@@ -97,7 +97,14 @@ class SuicaFactorConfig:
 
 def tokenize(text: str) -> list[str]:
     """Tokenize text while preserving punctuation as local sequence tokens."""
-    return TOKEN_RE.findall(str(text or ""))
+    text = str(text or "")
+    if __package__ and text.isascii() and len(text) >= 64:
+        from .native import engine
+
+        ext = engine()
+        if ext is not None:
+            return ext.tokens(text)
+    return TOKEN_RE.findall(text)
 
 
 def sentence_split(text: str) -> list[str]:
@@ -533,6 +540,20 @@ def _zscore_matrix(values: np.ndarray) -> np.ndarray:
     return (values - mean) / std
 
 
+def _node_index(slices, row_mask):
+    if not __package__ or not np.any(row_mask):
+        return None
+    from .native import engine
+
+    ext = engine()
+    if ext is None:
+        return None
+    names = slices.loc[row_mask, "user_id"].astype(str).to_numpy(dtype=str)
+    raw = np.ascontiguousarray(names).view(np.uint32).reshape(len(names), -1)
+    first, owner = ext.intern(raw)
+    return ext, names[first].tolist(), owner
+
+
 def hard_node_scores(
     slices: pd.DataFrame,
     labels: np.ndarray,
@@ -544,22 +565,30 @@ def hard_node_scores(
     """Score users by log over/under-selection of hard slice clusters."""
     if row_mask is None:
         row_mask = np.ones(len(slices), dtype=bool)
-    users = sorted(slices.loc[row_mask, "user_id"].astype(str).unique().tolist())
-    user_pos = {user_id: idx for idx, user_id in enumerate(users)}
     node_pos = {node_id: idx for idx, node_id in enumerate(node_ids)}
-    counts = np.zeros((len(users), len(node_ids)), dtype=float)
-    totals = np.zeros(len(users), dtype=float)
-    pop = np.zeros(len(node_ids), dtype=float)
-    for idx, keep in enumerate(row_mask):
-        if not keep:
-            continue
-        user_id = str(slices.iloc[idx]["user_id"])
-        node_id = node_ids[int(labels[idx])]
-        u = user_pos[user_id]
-        j = node_pos[node_id]
-        totals[u] += 1.0
-        counts[u, j] += 1.0
-        pop[j] += 1.0
+    index = _node_index(slices, row_mask)
+    if index is not None:
+        ext, users, owner = index
+        mapping = np.array([node_pos[key] for key in node_ids], dtype=np.int64)
+        codes = mapping[np.asarray(labels)[row_mask].astype(np.intp)]
+        counts = ext.histogram(owner, codes, len(node_ids))
+        totals, pop = counts.sum(1), counts.sum(0)
+    else:
+        users = sorted(slices.loc[row_mask, "user_id"].astype(str).unique().tolist())
+        user_pos = {user_id: idx for idx, user_id in enumerate(users)}
+        counts = np.zeros((len(users), len(node_ids)), dtype=float)
+        totals = np.zeros(len(users), dtype=float)
+        pop = np.zeros(len(node_ids), dtype=float)
+        for idx, keep in enumerate(row_mask):
+            if not keep:
+                continue
+            user_id = str(slices.iloc[idx]["user_id"])
+            node_id = node_ids[int(labels[idx])]
+            u = user_pos[user_id]
+            j = node_pos[node_id]
+            totals[u] += 1.0
+            counts[u, j] += 1.0
+            pop[j] += 1.0
     totals = np.maximum(totals, 1.0)
     user_share = counts / totals[:, None]
     pop_share = pop / max(1.0, float(row_mask.sum()))
@@ -582,19 +611,24 @@ def soft_node_scores(
     """Score users by log over/under-selection of soft cluster memberships."""
     if row_mask is None:
         row_mask = np.ones(len(slices), dtype=bool)
-    users = sorted(slices.loc[row_mask, "user_id"].astype(str).unique().tolist())
-    user_pos = {user_id: idx for idx, user_id in enumerate(users)}
-    sums = np.zeros((len(users), len(node_ids)), dtype=float)
-    totals = np.zeros(len(users), dtype=float)
     selected_probs = probs[row_mask]
     pop_share = selected_probs.mean(axis=0)
-    for local_idx, idx in enumerate(np.where(row_mask)[0]):
-        user_id = str(slices.iloc[idx]["user_id"])
-        u = user_pos[user_id]
-        totals[u] += 1.0
-        sums[u, :] += selected_probs[local_idx]
-    totals = np.maximum(totals, 1.0)
-    user_share = sums / totals[:, None]
+    index = _node_index(slices, row_mask)
+    if index is not None and len(node_ids):
+        ext, users, owner = index
+        user_share, totals = ext.averages(np.ascontiguousarray(selected_probs, float), owner)
+    else:
+        users = sorted(slices.loc[row_mask, "user_id"].astype(str).unique().tolist())
+        user_pos = {user_id: idx for idx, user_id in enumerate(users)}
+        sums = np.zeros((len(users), len(node_ids)), dtype=float)
+        totals = np.zeros(len(users), dtype=float)
+        for local_idx, idx in enumerate(np.where(row_mask)[0]):
+            user_id = str(slices.iloc[idx]["user_id"])
+            u = user_pos[user_id]
+            totals[u] += 1.0
+            sums[u, :] += selected_probs[local_idx]
+        totals = np.maximum(totals, 1.0)
+        user_share = sums / totals[:, None]
     scores = np.log((user_share + eps) / (pop_share[None, :] + eps))
     scores = _zscore_matrix(scores)
     out = pd.DataFrame(scores, columns=[f"suica_node::{node_id}" for node_id in node_ids])

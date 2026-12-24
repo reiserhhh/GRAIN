@@ -6,6 +6,7 @@ import numpy as np
 from scipy.stats import norm
 from .estimate import _card
 from .reference import cells
+from ..native import engine
 
 
 def decompose(before, after, n0, n1):
@@ -45,9 +46,21 @@ def combine(deltas, variance, *, alpha=0.025, critical=None):
     v = np.broadcast_to(np.asarray(variance, float), x.shape)
     if not np.isfinite(x).all() or not np.isfinite(v).all() or (v <= 0).any():
         raise ValueError("invalid movements or measurement variance")
-    precision = 1 / v
-    se = 1 / np.sqrt(precision.sum(-2))
-    point = (x * precision).sum(-2) * se**2
+    ext = engine()
+    if ext is not None and v.flags.c_contiguous:
+        width = x.shape[-1]
+        flat = (-1, x.shape[-2] * width)
+        out = x.shape[:-2] + (width,)
+        point, se = (
+            a.reshape(out)
+            for a in ext.combine(
+                np.ascontiguousarray(x).reshape(flat), v.reshape(flat), width
+            )
+        )
+    else:
+        precision = 1 / v
+        se = 1 / np.sqrt(precision.sum(-2))
+        point = (x * precision).sum(-2) * se**2
     bound = norm.isf(alpha / (2 * x.shape[-1])) if critical is None else critical
     if not np.isfinite(bound) or bound <= 0:
         raise ValueError("invalid calibrated cutoff")
@@ -204,11 +217,24 @@ def liquid_step(x, rest, target, *, leak, conductance, omega, dt=1.0, variance=1
     ):
         raise ValueError("invalid liquid parameters")
     x, r, u = np.broadcast_arrays(*[np.asarray(a, float) for a in (x, rest, target)])
-    if x.ndim == 0 or x.shape[-1] != 2 or not np.isfinite([x, r, u]).all():
+    if (
+        x.ndim == 0
+        or x.shape[-1] != 2
+        or not all(np.isfinite(z).all() for z in (x, r, u))
+    ):
         raise ValueError("expected finite 2-D charts")
     rate = leak + conductance
-    m = (leak * r + conductance * u) / rate
     c, s = np.cos(omega * dt), np.sin(omega * dt)
+    ext = engine()
+    if ext is not None:
+        a = ext.flow(
+            *(np.ascontiguousarray(z).reshape(-1, 2) for z in (x, r, u)),
+            (leak, conductance),
+            (c, s),
+            np.exp(-rate * dt),
+        )
+        return a.reshape(x.shape), -variance * np.expm1(-2 * rate * dt)
+    m = (leak * r + conductance * u) / rate
     return m + np.exp(-rate * dt) * (x - m) @ np.array(
         [[c, s], [-s, c]]
     ), -variance * np.expm1(-2 * rate * dt)

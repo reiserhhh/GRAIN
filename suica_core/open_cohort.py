@@ -220,10 +220,34 @@ def decompose_open_cohort_panel(
     n_windows = len(edges) - 1
     buckets: dict[tuple[int, str, str], list[np.ndarray]] = defaultdict(list)
     conds = sorted({str(c) for c in condition_ids})
-    for i in range(len(ts)):
-        w = int(win_idx[i])
-        if 0 <= w < n_windows:
-            buckets[(w, str(condition_ids[i]), str(author_ids[i]))].append(c_arr[i])
+    ext = None
+    if __package__ and c_arr.ndim == 2 and c_arr.shape[1]:
+        from .native import engine
+
+        ext = engine()
+    indexed = defaultdict(dict)
+    if ext is not None:
+        rows = np.flatnonzero((win_idx >= 0) & (win_idx < n_windows))
+        if not len(rows):
+            return []
+        # Preserve first-observation order within each condition and never
+        # join across a gap in the original observation windows.
+        cells = {}
+        keys = np.empty(len(rows), dtype=np.int64)
+        for j, i in enumerate(rows):
+            key = (int(win_idx[i]), str(condition_ids[i]), str(author_ids[i]))
+            keys[j] = cells.setdefault(key, len(cells))
+        means, sizes = ext.averages(c_arr[rows], keys)
+        for (w, co, au), j in cells.items():
+            indexed[w, co][au] = (
+                means[j],
+                float(sizes[j]) if weight_by_events else 1.0,
+            )
+    else:
+        for i in range(len(ts)):
+            w = int(win_idx[i])
+            if 0 <= w < n_windows:
+                buckets[(w, str(condition_ids[i]), str(author_ids[i]))].append(c_arr[i])
 
     out: list[dict[str, Any]] = []
     for co in conds:
@@ -232,10 +256,15 @@ def decompose_open_cohort_panel(
         for w in range(n_windows):
             cur_means = {}
             cur_w = {}
-            for (wk, ck, au), vecs in buckets.items():
-                if wk == w and ck == co:
-                    cur_means[au] = np.mean(vecs, axis=0)
-                    cur_w[au] = float(len(vecs)) if weight_by_events else 1.0
+            if ext is not None:
+                for au, (mean, weight) in indexed.get((w, co), {}).items():
+                    cur_means[au] = mean
+                    cur_w[au] = weight
+            else:
+                for (wk, ck, au), vecs in buckets.items():
+                    if wk == w and ck == co:
+                        cur_means[au] = np.mean(vecs, axis=0)
+                        cur_w[au] = float(len(vecs)) if weight_by_events else 1.0
             if prev_means and cur_means:
                 res = decompose_open_cohort_step(
                     prev_means, cur_means, prev_weights=prev_w, cur_weights=cur_w

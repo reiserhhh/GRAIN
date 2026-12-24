@@ -7,6 +7,7 @@ from hashlib import sha256
 import json
 import numpy as np
 from .panel import averages, codes
+from ..native import engine
 
 
 def _id(value):
@@ -14,6 +15,8 @@ def _id(value):
 
 
 def _keys(panel):
+    if engine() is not None:
+        return panel._native_keys.copy()
     return {
         k: frozenset(map(_id, set(getattr(panel, k))))
         for k in ("item", "person", "thread")
@@ -22,10 +25,13 @@ def _keys(panel):
 
 
 def blocks(panel):
-    p, t, e = (
-        np.unique(k, return_inverse=True)[1].ravel()
-        for k in (panel.person, panel.occasion, panel.scene)
-    )
+    if engine() is not None:
+        p, t, e = (panel._native_index[k][1] for k in ("person", "occasion", "scene"))
+    else:
+        p, t, e = (
+            np.unique(k, return_inverse=True)[1].ravel()
+            for k in (panel.person, panel.occasion, panel.scene)
+        )
     if panel.thread is None:
         return panel.x, p, t, e
     thread = codes(p, panel.thread)
@@ -59,9 +65,13 @@ class Reference:
     def check(self, panel, *, single=True):
         if self.reader != panel.reader or panel.x.shape[1] != len(self.prior):
             raise ValueError("different reader, basis or width")
-        if single and len(set(panel.person)) != 1:
+        index = panel._native_index if engine() is not None else None
+        if (
+            single
+            and (len(index["person"][0]) if index else len(set(panel.person))) != 1
+        ):
             raise ValueError("one newcomer per estimate")
-        if not set(panel.scene) <= set(self.scenes):
+        if not set(index["scene"][0] if index else panel.scene) <= set(self.scenes):
             raise ValueError("no bridge to this scene")
         if ("thread" in self.keys) != (panel.thread is not None):
             raise ValueError(

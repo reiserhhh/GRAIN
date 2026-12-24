@@ -22,6 +22,7 @@ from threadpoolctl import threadpool_limits
 
 from .evidence_panel import Coverage, EvidenceEvent
 from .evidence_stream import iter_stream, namespace_source
+from .native import engine
 
 VERSION = "grain.ml-prep.v1"
 BACKENDS = ("continuous", "minibatch", "emeans")
@@ -344,7 +345,14 @@ def encode_batch(x, centers):
         raise ValueError("incompatible input for frozen centers")
     if not len(centers):
         return x, None, None
-    labels = cdist(x, centers, metric="sqeuclidean").argmin(axis=1)
+    ext = engine()
+    if ext is not None and x.shape[1] and np.isfinite(centers).all():
+        labels = ext.nearest(
+            np.ascontiguousarray(x, dtype=float),
+            np.ascontiguousarray(centers, dtype=float),
+        )
+    else:
+        labels = cdist(x, centers, metric="sqeuclidean").argmin(axis=1)
     return x, labels, x - centers[labels]
 
 

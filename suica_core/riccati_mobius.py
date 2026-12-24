@@ -13,6 +13,24 @@ from scipy.optimize import linprog
 from scipy.sparse import csr_matrix
 
 
+def _roll(cell, matrices, initial):
+    b, t, d = matrices.shape[:3]
+    if __package__ and t and d and type(cell) is ConstrainedRiccatiCell:
+        from .native import engine
+
+        ext = engine()
+        if ext is not None:
+            return ext.mobius(
+                np.ascontiguousarray(matrices).reshape(b, t * d * 4),
+                np.ascontiguousarray(initial),
+            ).reshape(b, t, d)
+    states = np.empty((b, t, d), dtype=np.float64)
+    for j in range(t):
+        initial = cell.apply_mobius(matrices[:, j], initial)
+        states[:, j] = initial
+    return states
+
+
 def _sigmoid(x: np.ndarray) -> np.ndarray:
     x_clip = np.clip(x, -40.0, 40.0)
     return 1.0 / (1.0 + np.exp(-x_clip))
@@ -229,10 +247,7 @@ class ConstrainedRiccatiCell:
                 np.asarray(x0, dtype=np.float64), (B_sz, self.hidden_dim)
             ).copy()
         )
-        xs = np.empty((B_sz, T, self.hidden_dim), dtype=np.float64)
-        for t in range(T):
-            x = self.apply_mobius(M_all[:, t], x)
-            xs[:, t] = x
+        xs = _roll(self, M_all, x)
         return xs[0] if squeeze_batch else xs
 
     def rollout_parallel_scan(
@@ -369,10 +384,9 @@ class ConstrainedRiccatiCell:
                 np.asarray(x0, dtype=np.float64), (B_sz, self.hidden_dim)
             ).copy()
         )
-        xs = np.empty((B_sz, T, self.hidden_dim), dtype=np.float64)
-        for t in range(T):
-            x = self.apply_mobius(M_all[:, t], x)
-            xs[:, t] = x
+        xs = _roll(self, M_all, x)
+        if T:
+            x = xs[:, -1].copy()
         xs_out = xs[0] if squeeze_batch else xs
         if not return_terminal:
             return xs_out

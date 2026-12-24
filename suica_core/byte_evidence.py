@@ -13,6 +13,7 @@ from dataclasses import asdict, dataclass
 import numpy as np
 
 from .evidence_panel import EvidenceEvent
+from .native import engine
 
 
 def _id(parts):
@@ -87,6 +88,16 @@ def byte_return_profile(raw: bytes, lags=(1, 2, 4, 8)):
         or len(set(lags)) != len(lags)
     ):
         raise ValueError("expected distinct positive integer lags")
+    ext = engine()
+    if ext is not None and max(lags) <= np.iinfo(np.intp).max:
+        obs, null = np.asarray(ext.byte_rates(raw, lags)).T
+        return {
+            "lags": lags,
+            "support": np.maximum(0, len(raw) - np.asarray(lags)),
+            "observed": obs,
+            "expected": null,
+            "excess": obs - null,
+        }
     blocks = [m.group() for m in re.finditer(rb"[a-z]+|[A-Z]+|.", raw, re.DOTALL)]
     groups = [i for i, b in enumerate(blocks) for _ in b]
     counts = [Counter(b) for b in blocks]

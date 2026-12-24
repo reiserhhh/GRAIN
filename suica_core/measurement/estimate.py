@@ -6,6 +6,7 @@ from dataclasses import dataclass
 import numpy as np
 from scipy.stats import norm
 from .reference import cells
+from ..native import engine
 
 
 def marginal_gain(V, A, omega, a, noise, cross, target):
@@ -60,6 +61,17 @@ def _crossed(ref, t, e, n, *, use_prior=True):
     if len(u) < len(v):
         day, code, u, v = code, day, v, u
     k = len(v)
+    ext = engine()
+    if ext is not None and k <= 128:
+        return ext.crossed(
+            day,
+            code,
+            np.ascontiguousarray(u),
+            np.ascontiguousarray(v),
+            np.ascontiguousarray(w),
+            np.ascontiguousarray(ref.prior),
+            use_prior,
+        )
     # Woodbury for diagonal + block intercepts, then the crossed effect.
     total = np.zeros_like(u)
     np.add.at(total, day, w)
@@ -139,19 +151,28 @@ def estimate_many(ref, panel):
 
     ref.check(panel, single=False)
     x, p, t, e = blocks(panel)
-    e = np.array([ref.scenes.index(s) for s in np.unique(panel.scene)])[e]
-    x = x - ref.center[e]
+    ext = engine()
+    scenes = panel._native_index["scene"][0] if ext else np.unique(panel.scene)
+    e = np.array([ref.scenes.index(s) for s in scenes])[e]
+    if ext is None or ref.clock:
+        x = x - ref.center[e]
     if ref.clock:
         dates = np.unique(panel.occasion)
         try:
             x -= np.array([ref.clock[dates[d]][ref.scenes[s]] for d, s in zip(t, e)])
         except KeyError as exc:
             raise ValueError("calendar correction unavailable") from exc
-    keys = codes(p, t, e)
-    y, n = averages(x, keys)
-    ix = np.unique(keys, return_index=True)[1]
+    if ext is not None:
+        center = np.zeros_like(ref.center) if ref.clock else ref.center
+        y, ix, n = ext.cells(
+            np.ascontiguousarray(x), p, t, e, np.ascontiguousarray(center)
+        )
+    else:
+        keys = codes(p, t, e)
+        y, n = averages(x, keys)
+        ix = np.unique(keys, return_index=True)[1]
     owner, day, scene = p[ix], t[ix], e[ix]
-    people = np.unique(panel.person)
+    people = panel._native_index["person"][0] if ext else np.unique(panel.person)
     point = np.empty((len(people), x.shape[1]))
     variance = np.empty_like(point)
     edges = np.r_[0, np.cumsum(np.bincount(owner))]
@@ -162,6 +183,13 @@ def estimate_many(ref, panel):
         np.r_[True, (owner[1:] != owner[:-1]) | (day[1:] != day[:-1])]
     )
     local_day -= local_day[edges[owner]]
+    if ext is not None and np.all(np.diff(edges) == edges[1]):
+        k = edges[1]
+        if all((a.reshape(-1, k) == a[:k]).all() for a in (local_day, scene, n)):
+            weight, v = _crossed(ref, local_day[:k], scene[:k], n[:k])
+            np.einsum("nkd,kd->nd", y.reshape(len(people), k, -1), weight, out=point)
+            variance[:] = v
+            return point, variance
     for j, (lo, hi) in enumerate(zip(edges, edges[1:])):
         key = (tuple(local_day[lo:hi]), tuple(scene[lo:hi]), tuple(n[lo:hi]))
         designs.setdefault(key, []).append(j)

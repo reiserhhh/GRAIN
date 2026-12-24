@@ -35,6 +35,8 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .venv/
+/native/target/
+/native/*.whl
 
 # OS/editor noise
 .DS_Store

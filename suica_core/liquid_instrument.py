@@ -26,6 +26,7 @@ from threadpoolctl import threadpool_limits
 from . import factor_discovery as fd
 from . import suica as native
 from .liquid_slices import cut, fit_policy
+from .native import engine
 
 VERSION = "grain-liquid-node-v2"
 WORKER = Path(__file__).with_name("liquid_worker.py")
@@ -175,6 +176,18 @@ def fit_atlas(texts, k, method):
     return atlas
 
 
+def _distances(x, centers, variance=None):
+    ext = engine()
+    if ext is not None and 0 < x.shape[1] <= 16 and len(centers):
+        return ext.atlas_distances(
+            np.ascontiguousarray(x, float),
+            np.ascontiguousarray(centers, float),
+            None if variance is None else np.ascontiguousarray(variance, float),
+        )
+    sq = (x[:, None] - centers) ** 2
+    return (sq if variance is None else sq / variance).sum(-1)
+
+
 class _AtlasLocator:
     """Compile a frozen reference once per call, never cache across reference changes."""
 
@@ -202,7 +215,7 @@ class _AtlasLocator:
         x = (mat @ self.svd - self.center) / self.scale
         if self.soft:
             logp = self.logweights - 0.5 * (
-                self.logdet + ((x[:, None] - self.means) ** 2 / self.var).sum(-1)
+                self.logdet + _distances(x, self.means, self.var)
             )
             probs = softmax(logp, axis=1)
         else:
@@ -214,7 +227,7 @@ class _AtlasLocator:
                     leaves[rows] = self.index.get(name, len(self.index) - 1)
                     continue
                 centers, children = self.tree[name]
-                chosen = np.argmin(((centers - x[rows, None]) ** 2).sum(-1), axis=1)
+                chosen = np.argmin(_distances(x[rows], centers), axis=1)
                 for j, child in enumerate(children):
                     subset = rows[chosen == j]
                     if len(subset):
@@ -242,6 +255,15 @@ def locate(atlas, texts):
 
 
 def call(req, transport, *, worker_code=None):
+    if transport == "local" and worker_code is None and req["mode"] == "score":
+        ext = engine()
+        backend = os.environ.get("GRAIN_LTC", "auto")
+        if backend not in ("auto", "worker"):
+            raise ValueError("GRAIN_LTC must be auto or worker")
+        if ext is not None and backend != "worker":
+            from ._native_liquid import frozen_score
+
+            return frozen_score(req, ext)
     code = WORKER.read_text() if worker_code is None else worker_code
     if transport == "ssh":
         host = os.environ["GRAIN_LIQUID_HOST"]

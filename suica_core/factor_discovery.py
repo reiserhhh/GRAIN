@@ -136,7 +136,26 @@ def _pooled_path_descriptors(sequences: list[np.ndarray]) -> dict[str, np.ndarra
         return {}
     p = valid[0].shape[1]
     all_rows = np.vstack(valid)
-    volatility = np.std(all_rows, axis=0, ddof=1) if len(all_rows) > 1 else np.full(p, np.nan)
+    if __package__ and p and all(a.ndim == 2 for a in valid):
+        from .native import engine
+
+        ext = engine()
+        if ext is not None and np.isfinite(all_rows).all():
+            fields = (
+                "volatility",
+                "inertia",
+                "roughness",
+                "trend",
+                "changepoint",
+                "multiscale",
+            )
+            values = ext.descriptors(
+                np.ascontiguousarray(all_rows), list(map(len, valid))
+            )
+            return dict(zip(fields, values, strict=True))
+    volatility = (
+        np.std(all_rows, axis=0, ddof=1) if len(all_rows) > 1 else np.full(p, np.nan)
+    )
 
     lag_num = np.zeros(p)
     lag_den = np.zeros(p)

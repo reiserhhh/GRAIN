@@ -3,13 +3,28 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import cached_property
 import numpy as np
+from ..native import engine
+
+
+def _ucs4(x):
+    return np.ascontiguousarray(x).view(np.uint32).reshape(len(x), -1)
 
 
 def _column(values, size, name):
     x = np.asarray(values)
     if x.shape != (size,) or x.dtype.kind not in "iuUS":
         raise ValueError(f"{name}: supply one string or integer per row")
+    ext = engine()
+    if ext is not None and (
+        x.dtype.kind == "i" or (x.dtype.kind == "u" and x.itemsize < 8)
+    ):
+        dtype = np.empty(0, dtype=x.dtype).astype(str).dtype
+        raw = ext.decimal_ids(
+            np.ascontiguousarray(x, dtype=np.int64), dtype.itemsize // 4
+        )
+        return raw.view(dtype).ravel()
     x = x.astype(str)
     if (
         not np.all(np.char.str_len(np.char.strip(x)))
@@ -53,9 +68,13 @@ class Panel:
             v = getattr(self, key)
             if key in ("person", "occasion", "scene", "item") or v is not None:
                 fields[key] = _column(v, len(x), key)
-        _, first, inverse = np.unique(
-            fields["item"], return_index=True, return_inverse=True
-        )
+        ext = engine()
+        if ext is not None:
+            first, inverse = ext.intern(_ucs4(fields["item"]))
+        else:
+            _, first, inverse = np.unique(
+                fields["item"], return_index=True, return_inverse=True
+            )
         if len(first) < len(x):
             row = first[inverse.ravel()]
             if not np.array_equal(x, x[row]) or any(
@@ -64,8 +83,37 @@ class Panel:
                 raise ValueError("conflicting evidence or provenance for the same item")
         for key, v in {"x": x, **fields}.items():
             a = v[first]
+            if key != "x":
+                # Underlying ID bytes must be immutable for a reusable index.
+                a = np.frombuffer(a.tobytes(), dtype=a.dtype)
             a.flags.writeable = False
             object.__setattr__(self, key, a)
+
+    @cached_property
+    def _native_index(self):
+        ext = engine()
+        out = {}
+        for k in ("person", "occasion", "scene", "thread"):
+            col = getattr(self, k)
+            if col is None:
+                continue
+            first, ids = ext.intern(_ucs4(col))
+            names = col[first]
+            names.flags.writeable = ids.flags.writeable = False
+            out[k] = (names, ids)
+        return out
+
+    @cached_property
+    def _native_keys(self):
+        ext = engine()
+        unique = {"item": self.item, "person": self._native_index["person"][0]}
+        if self.thread is not None:
+            unique["thread"] = self._native_index["thread"][0]
+        return {k: frozenset(ext.digest_ids(_ucs4(v))) for k, v in unique.items()}
+
+    def __reduce__(self):
+        # Revalidate lineage in the receiving process; don't pickle native caches.
+        return (type(self), tuple(getattr(self, k) for k in self.__dataclass_fields__))
 
     @classmethod
     def from_events(cls, events, *, reader, **metadata):
@@ -169,6 +217,19 @@ def codes(*columns):
 
 
 def averages(x, keys):
+    ext = engine()
+    if (
+        ext is not None
+        and len(x)
+        and x.ndim == 2
+        and x.shape[1]
+        and keys.dtype.kind in "iu"
+        and keys.max() <= 2 * len(keys)
+    ):
+        return ext.averages(
+            np.ascontiguousarray(x, dtype=float),
+            np.ascontiguousarray(keys, dtype=np.int64),
+        )
     n = np.bincount(keys)
     sums = np.zeros((len(n), x.shape[1]))
     np.add.at(sums, keys, x)
